@@ -5,7 +5,7 @@
 
 > **Статус:** реализованы модели портфеля, движок стресс-сценариев (Scenario Engine 2.0) и модуль анализа концентрации (Risk Analytics); расчёты протестированы. Веб-интерфейс, получение рыночных данных и AI-интеграции пока не реализованы.
 
-**Portfolio X-Ray** — учебный FinTech-проект, который мы развиваем как прототип для хакатона. Его цель — помочь инвестору ответить на вопрос **«Что произойдёт с моим портфелем, если рынок изменится?»** с помощью прозрачных расчётов, наглядной визуализации и, в перспективе, AI-объяснений.
+**Portfolio X-Ray** — самостоятельный учебный FinTech-проект для анализа рисков и стресс-тестирования инвестиционных портфелей, не привязанный к конкретному брокеру. Его цель — помочь инвестору ответить на вопрос **«Что произойдёт с моим портфелем, если рынок изменится?»** с помощью прозрачных расчётов, наглядной визуализации и, в перспективе, AI-объяснений.
 
 🔗 **Репозиторий:** https://github.com/MarkFontenell/portfolio-xray
 
@@ -19,7 +19,7 @@
 - доходности облигаций выросли на **2 процентных пункта**;
 - отдельные инструменты реагируют иначе, чем их класс активов.
 
-Расчётный движок уже возвращает новую стоимость портфеля, общий P&L и вклад каждого актива. Модуль Risk Analytics рассчитывает распределение капитала и концентрацию по тикерам. **В планах:** загрузка реальных позиций, интерактивный интерфейс и объяснения результатов.
+Расчётный движок уже возвращает новую стоимость портфеля, общий P&L и вклад каждого актива. Модуль Risk Analytics рассчитывает распределение капитала и концентрацию по тикерам. **В планах:** интерактивный интерфейс, импорт портфелей, подключаемые источники рыночных данных и объяснения результатов. Ручной ввод и локальные расчёты не будут зависеть от доступа к внешним API.
 
 **Принцип:** финансовые расчёты выполняет Python-код; языковая модель, если будет подключена, объясняет результаты, а не придумывает числа.
 
@@ -219,7 +219,7 @@ portfolio-xray/
 │   ├── services/              # Сервисный слой — план
 │   ├── ui/                    # Визуальный интерфейс — план
 │   ├── integrations/
-│   │   └── t_invest_mcp.py    # Заготовка интеграции, не подключена
+│   │   └── t_invest_mcp.py    # Неактивная заготовка; опциональная интеграция
 │   └── ai/
 │       ├── agent.py           # Заготовка AI-агента
 │       └── explainer.py       # Заготовка объяснений
@@ -234,11 +234,46 @@ portfolio-xray/
 
 **Архитектурное решение:** расчётная логика отделяется от UI и внешних API. Старый интерфейс `simulate_portfolio()` делегирует расчёт новому движку; обе версии используют общий механизм переоценки и формирования P&L. Модели `Scenario` и `RiskReport` защищают словари через `MappingProxyType` с копированием входных данных. Для JSON-сериализации таких отображений потребуется явное преобразование. Это позволит подключить Streamlit, FastAPI или брокерские данные без переписывания доменных моделей.
 
+### Планируемый слой Data Providers
+
+Вместо обязательной интеграции с одним брокером планируется единый интерфейс поставщиков данных. Расчётное ядро будет получать нормализованные данные независимо от их происхождения.
+
+```text
+Dashboard / Application Layer
+          |
+   Data Provider Interface
+          |
+          +-- Mock Provider       # Синтетические данные для разработки и тестов
+          +-- File Import          # CSV / Excel: импорт позиций
+          +-- Market Data Adapters # Котировки и сведения об инструментах
+          +-- Broker Adapters      # Позиции счёта при наличии разрешений
+          |
+   Нормализация и проверка данных
+          |
+   Portfolio / Scenario Engine / Risk Analytics
+```
+
+План реализации:
+
+- Определить контракты для получения котировок и импорта позиций; использовать `Protocol` или абстрактные классы.
+- Реализовать локальный Mock Provider и импорт CSV; Excel — дополнительный формат.
+- Подключить один доступный внешний источник через адаптер. Кандидаты: MOEX ISS, Alor API, Finam Trade API, T-Invest API/MCP, Twelve Data. Выбор зависит от покрытия инструментов, авторизации, лимитов и условий использования.
+- Добавить тайм-ауты, обработку ошибок, кеширование, проверку актуальности данных и указание источника/времени котировки.
+- Сохранить работоспособность ручного режима без ключей, сети и брокерского счёта.
+
+Котировки и сведения о финансовых инструментах не равнозначны данным личного брокерского портфеля. Для последних потребуется отдельная авторизация и разрешения пользователя. Интеграции будут предназначены для чтения данных; размещение торговых заявок не входит в текущий план. Публичное использование рыночных данных возможно только при соблюдении условий соответствующего поставщика.
+
+### Планируемый AI-слой
+
+AI Explainability будет опираться на результаты расчётного ядра и явно обозначать допущения. В качестве отдельного расширения рассматривается собственный MCP-сервер Portfolio X-Ray, предоставляющий инструменты анализа портфеля, стресс-тестирования и получения доступных данных. Для этой архитектуры MCP-сервер конкретного брокера не обязателен.
+
+Все перечисленные интеграции и AI-возможности пока находятся на стадии планирования.
+
 ## Технологии
 
 | Используются сейчас | Планируются |
 |---|---|
-| Python 3, `dataclasses`, `Enum`, `math`, Git/GitHub, Pytest, Ruff | Pandas, Streamlit, T-Invest MCP, LLM API, FastAPI (при необходимости), GitHub Actions |
+| Python 3, `dataclasses`, `Enum`, `math`, Git/GitHub, Pytest, Ruff | Pandas, Streamlit, Plotly, HTTP API, подключаемые адаптеры данных, LLM API, MCP (опционально), FastAPI (при необходимости), GitHub Actions |
 
 ## Roadmap
 
@@ -246,10 +281,10 @@ portfolio-xray/
 - [x] **Этап 2. Scenario Engine:** переоценка акций и облигаций, учёт денежных средств, P&L и результаты по позициям; 69 сценарных тестов пройдены.
 - [x] **Этап 3. Risk Analytics:** доли классов и тикеров, максимальная концентрация, HHI, Effective Holdings и единый отчёт; 24 теста модуля пройдены.
 - [x] **Этап 4. Scenario Engine 2.0:** индивидуальные шоки, пресеты, сравнение рисков, общий P&L-движок и 91 новый тестовый случай.
-- [ ] **Этап 5. Dashboard:** интерактивные сценарии, графики, доли активов.
-- [ ] **Этап 6. T-Invest MCP:** получение доступных данных портфеля и инструментов (при наличии авторизации и разрешений).
-- [ ] **Этап 7. AI Explainability:** объяснения рисков на основе проверенных расчётов.
-- [ ] **Этап 8. MVP и CI:** автоматический запуск тестов в GitHub Actions, демонстрационный сценарий для хакатона.
+- [ ] **Этап 5. Dashboard и UX/UI:** продуктовые требования, проектирование интерфейса, ручной ввод портфеля, визуализация рисков и интерактивное стресс-тестирование.
+- [ ] **Этап 6. Data Providers:** единый интерфейс, Mock Provider, импорт CSV/Excel и адаптеры доступных источников рыночных и брокерских данных.
+- [ ] **Этап 7. AI Explainability:** объяснения рисков на основе проверенных расчётов; собственный MCP-сервер как возможное расширение.
+- [ ] **Этап 8. MVP, CI/CD и Deployment:** автоматический запуск тестов в GitHub Actions, подготовка демонстрационного сценария и развёртывание приложения.
 
 ## Ограничения
 
@@ -259,4 +294,4 @@ portfolio-xray/
 
 ### English summary
 
-**Portfolio X-Ray** is a Python-based educational investment portfolio risk and stress-testing prototype. The implemented domain models support asset types, position values and portfolio weights. The Scenario Engine models stock percentage shocks, approximate bond repricing via modified duration, cash positions, and portfolio-level/asset-level P&L. Risk Analytics provides asset-class and ticker allocations, maximum ticker weight, HHI, effective holdings and a unified report. Scenario Engine 2.0 adds immutable scenario definitions, ticker-specific overrides, five presets, non-mutating portfolio repricing, and before/after concentration analysis. The legacy simulation API remains available. The full local suite reported **243 passed, 3 xfailed**, with 91 new test cases; Ruff checks passed for the package and new test file. Planned features include an interactive dashboard, T-Invest MCP integration and explainable AI summaries. **Live market data, trading, the dashboard and AI features are not implemented.**
+**Portfolio X-Ray** is a Python-based educational investment portfolio risk and stress-testing prototype. The implemented domain models support asset types, position values and portfolio weights. The Scenario Engine models stock percentage shocks, approximate bond repricing via modified duration, cash positions, and portfolio-level/asset-level P&L. Risk Analytics provides asset-class and ticker allocations, maximum ticker weight, HHI, effective holdings and a unified report. Scenario Engine 2.0 adds immutable scenario definitions, ticker-specific overrides, five presets, non-mutating portfolio repricing, and before/after concentration analysis. The legacy simulation API remains available. The full local suite reported **243 passed, 3 xfailed**, with 91 new test cases; Ruff checks passed for the package and new test file. Planned features include an interactive dashboard, a broker-independent data provider layer (mock data, file imports and optional market/broker API adapters), explainable AI summaries, an optional Portfolio X-Ray MCP server, and CI/CD and deployment. **Live market data, trading, the dashboard and AI features are not implemented.**
