@@ -1,5 +1,6 @@
-from enum import Enum
 from dataclasses import dataclass, field
+from enum import Enum
+
 
 class AssetType(Enum):
     CASH = "cash"
@@ -19,18 +20,21 @@ class AssetType(Enum):
 #     def __init__(self, assets: list[Asset] | None = None):
 #         self.assets = assets if assets is not None else []
 
+
 @dataclass(frozen=True)
 class Asset:
-    ticker : str
-    name : str
-    value : float
-    asset_type : AssetType
-    duration : float = 0.0
+    ticker: str
+    name: str
+    value: float
+    asset_type: AssetType
+    duration: float = 0.0
+
     def __post_init__(self):
         if self.value < 0:
             raise ValueError("Value cannot be negative")
         if self.duration < 0:
             raise ValueError("Duration cannot be negative")
+
 
 @dataclass
 class Portfolio:
@@ -57,5 +61,5 @@ class Portfolio:
         total = self.total_value()
         if total == 0.0:
             return 0.0
-        asset_weight = value/total * 100
+        asset_weight = value / total * 100
         return asset_weight

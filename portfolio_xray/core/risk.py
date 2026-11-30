@@ -1,6 +1,9 @@
+from collections.abc import Mapping
 from dataclasses import dataclass
+from types import MappingProxyType
 
-from portfolio_xray.models.portfolio import Portfolio, AssetType
+from portfolio_xray.models.portfolio import AssetType, Portfolio
+
 
 def _max_weight_from_weights(weights: dict[str, float]) -> float:
     return max(weights.values(), default=0.0)
@@ -9,14 +12,14 @@ def _max_weight_from_weights(weights: dict[str, float]) -> float:
 def _hhi_from_weights(weights: dict[str, float]) -> float:
     return sum(((i / 100) ** 2 for i in weights.values()), 0.0)
 
+
 def _effective_holdings_from_hhi(hhi: float) -> float:
     if hhi == 0:
         return 0.0
     return 1 / hhi
 
-def calculate_asset_type_weights(
-    portfolio: Portfolio
-) -> dict[AssetType, float]:
+
+def calculate_asset_type_weights(portfolio: Portfolio) -> dict[AssetType, float]:
     result = {asset_type: 0.0 for asset_type in AssetType}
     total = portfolio.total_value()
     if total == 0:
@@ -26,9 +29,8 @@ def calculate_asset_type_weights(
         result[asset.asset_type] += total_v / total * 100
     return result
 
-def calculate_ticker_weights(
-    portfolio: Portfolio
-) -> dict[str, float]:
+
+def calculate_ticker_weights(portfolio: Portfolio) -> dict[str, float]:
     result = {asset.ticker: 0.0 for asset in portfolio.assets}
     total = portfolio.total_value()
     if total == 0:
@@ -37,14 +39,17 @@ def calculate_ticker_weights(
         result[asset.ticker] += asset.value / total * 100
     return result
 
+
 def calculate_max_weight(portfolio: Portfolio) -> float:
     weights = calculate_ticker_weights(portfolio)
     return _max_weight_from_weights(weights)
 
-def calculate_hhi(portfolio: Portfolio) -> float: # индекс Херфиндаля — Хиршмана (HHI)
+
+def calculate_hhi(portfolio: Portfolio) -> float:  # индекс Херфиндаля — Хиршмана (HHI)
     weights = calculate_ticker_weights(portfolio)
     hhi = _hhi_from_weights(weights)
     return hhi
+
 
 def calculate_effective_holdings(portfolio: Portfolio) -> float:
     hhi = calculate_hhi(portfolio)
@@ -53,12 +58,21 @@ def calculate_effective_holdings(portfolio: Portfolio) -> float:
 
 @dataclass(frozen=True)
 class RiskReport:
-    total_value : float
-    asset_type_weights : dict[AssetType, float]
-    ticker_weights : dict[str, float]
-    max_weight : float
-    hhi : float
-    effective_holdings : float
+    total_value: float
+    asset_type_weights: Mapping[AssetType, float]
+    ticker_weights: Mapping[str, float]
+    max_weight: float
+    hhi: float
+    effective_holdings: float
+
+    def __post_init__(self) -> None:
+        object.__setattr__(
+            self, "asset_type_weights", MappingProxyType(dict(self.asset_type_weights))
+        )
+
+        object.__setattr__(
+            self, "ticker_weights", MappingProxyType(dict(self.ticker_weights))
+        )
 
 
 def analyze_portfolio(portfolio: Portfolio) -> RiskReport:
