@@ -3,7 +3,7 @@
 **Интерактивный симулятор рисков инвестиционного портфеля**  
 *Investment portfolio risk analysis & stress-testing — Python prototype*
 
-> **Статус:** реализованы модели портфеля и движок стресс-сценариев (Scenario Engine); расчёты протестированы. Веб-интерфейс, получение рыночных данных и AI-интеграции пока не реализованы.
+> **Статус:** реализованы модели портфеля, движок стресс-сценариев (Scenario Engine) и модуль анализа концентрации (Risk Analytics); расчёты протестированы. Веб-интерфейс, получение рыночных данных и AI-интеграции пока не реализованы.
 
 **Portfolio X-Ray** — учебный FinTech-проект, который мы развиваем как прототип для хакатона. Его цель — помочь инвестору ответить на вопрос **«Что произойдёт с моим портфелем, если рынок изменится?»** с помощью прозрачных расчётов, наглядной визуализации и, в перспективе, AI-объяснений.
 
@@ -17,7 +17,7 @@
 
 - стоимость акций снизилась на **15%**;
 - доходности облигаций выросли на **2 процентных пункта**;
-Расчётный движок уже возвращает новую стоимость портфеля, общий P&L и вклад каждого актива. **В планах:** анализ концентрации рисков, загрузка реальных позиций, интерактивный интерфейс и объяснения результатов.
+Расчётный движок уже возвращает новую стоимость портфеля, общий P&L и вклад каждого актива. Модуль Risk Analytics рассчитывает распределение капитала и концентрацию по тикерам. **В планах:** загрузка реальных позиций, интерактивный интерфейс и объяснения результатов.
 
 **Принцип:** финансовые расчёты выполняет Python-код; языковая модель, если будет подключена, объясняет результаты, а не придумывает числа.
 
@@ -36,9 +36,15 @@
 - [x] `calculate_pnl()` — абсолютная и процентная прибыль/убыток.
 - [x] `simulate_portfolio()` — стресс-тест всего портфеля с результатами по каждой позиции.
 - [x] `AssetScenarioResult` и `PortfolioScenarioResult` — неизменяемые модели результатов.
-- [x] Автоматические тесты на `pytest` для доменных моделей и сценарного движка.
+- [x] `calculate_asset_type_weights()` — процентные доли классов активов.
+- [x] `calculate_ticker_weights()` — процентные доли тикеров с суммированием повторяющихся позиций.
+- [x] `calculate_max_weight()` — максимальная доля тикера.
+- [x] `calculate_hhi()` — индекс концентрации HHI (сумма квадратов нормированных долей).
+- [x] `calculate_effective_holdings()` — эффективное число инструментов (1 / HHI).
+- [x] `RiskReport` и `analyze_portfolio()` — единый отчёт с переиспользованием промежуточных расчётов.
+- [x] Автоматические тесты на `pytest` для доменных моделей, сценарного движка и Risk Analytics.
 
-**Последний подтверждённый локальный запуск (11 ноября 2026):** **126 passed, 3 xfailed** (129 тестовых случаев, Python 3.14). `XFAIL` — ожидаемые непройденные тесты на дополнительную защиту моделей от `NaN`, `+Infinity` и переполнения суммы `float`; это не ошибки прогона. CI в GitHub Actions пока не настроен.
+**Подтверждённые локальные запуски (30 ноября 2026):** базовый набор до добавления Risk Analytics — **128 passed, 3 xfailed**; отдельный запуск `tests/test_risk.py` — **24 passed**. Общий запуск после добавления модуля пока не подтверждён. `XFAIL` — ожидаемые непройденные тесты на дополнительную защиту моделей от `NaN`, `+Infinity` и переполнения суммы `float`; это не ошибки прогона. CI в GitHub Actions пока не настроен.
 
 ## Быстрое демо — уже работает
 
@@ -95,6 +101,22 @@ RUB: 15,000 → 15,000 ₽; PnL 0 ₽
 
 > `value` означает **полную стоимость позиции**, а не цену одной акции. Доходность облигаций задаётся в **процентных пунктах**, а `duration` интерпретируется как **модифицированная дюрация**. Данные вводятся вручную; рыночные котировки пока не загружаются.
 
+### Анализ концентрации
+
+Для портфеля из демо выше:
+
+```python
+from portfolio_xray.core.risk import analyze_portfolio
+
+report = analyze_portfolio(portfolio)
+print(report.ticker_weights)
+print(f"Max weight: {report.max_weight:.1f}%")
+print(f"HHI: {report.hhi:.3f}")
+print(f"Effective holdings: {report.effective_holdings:.2f}")
+```
+
+Ожидаемые значения: доли SBER / OFZ / RUB — 50% / 35% / 15%; максимальная доля — 50%; HHI — 0.395; эффективное число инструментов — 2.53. При нулевой стоимости портфеля метрики концентрации возвращают 0.0, доли классов — нули, словарь долей тикеров — пустой.
+
 ## Локальный запуск и тестирование
 
 **Требования:** Python 3.11+ (проверялось в Python 3.14), Git. Для тестов — `pytest`.
@@ -125,7 +147,8 @@ portfolio-xray/
 │   ├── models/
 │   │   └── portfolio.py       # AssetType, Asset, Portfolio — реализовано
 │   ├── core/
-│   │   └── scenarios.py       # Scenario Engine — реализован
+│   │   ├── scenarios.py       # Scenario Engine — реализован
+│   │   └── risk.py            # Risk Analytics — реализован
 │   ├── services/              # Сервисный слой — план
 │   ├── ui/                    # Визуальный интерфейс — план
 │   ├── integrations/
@@ -135,7 +158,8 @@ portfolio-xray/
 │       └── explainer.py       # Заготовка объяснений
 ├── tests/
 │   ├── test_portfolio.py     # Тесты доменных моделей
-│   └── test_scenarios.py     # Тесты Scenario Engine
+│   ├── test_scenarios.py     # Тесты Scenario Engine
+│   └── test_risk.py          # Тесты Risk Analytics
 ├── .gitignore
 └── README.md
 ```
@@ -152,7 +176,7 @@ portfolio-xray/
 
 - [x] **Этап 1. Domain Models:** активы, портфель, валидация, тесты.
 - [x] **Этап 2. Scenario Engine:** переоценка акций и облигаций, учёт денежных средств, P&L и результаты по позициям; 69 сценарных тестов пройдены.
-- [ ] **Этап 3. Risk Analytics:** концентрация портфеля, доли классов активов, дополнительные риск-метрики.
+- [x] **Этап 3. Risk Analytics:** доли классов и тикеров, максимальная концентрация, HHI, Effective Holdings и единый отчёт; 24 теста модуля пройдены.
 - [ ] **Этап 4. Dashboard:** интерактивные сценарии, графики, доли активов.
 - [ ] **Этап 5. T-Invest MCP:** получение доступных данных портфеля и инструментов (при наличии авторизации и разрешений).
 - [ ] **Этап 6. AI Explainability:** объяснения рисков на основе проверенных расчётов.
@@ -160,10 +184,10 @@ portfolio-xray/
 
 ## Ограничения
 
-Это **учебный прототип**, а не сервис инвестиционных рекомендаций. Сценарии «что, если» не являются прогнозом доходности. Сейчас один процентный шок применяется ко всем акциям, облигации пересчитываются по **линейному приближению модифицированной дюрации** (без учёта купонов, выпуклости и кредитных спредов), а денежные средства не переоцениваются. Не учитываются торговые издержки, налоги, валютные курсы, плечо и короткие позиции. Для денежных расчётов в реальной системе потребуется более строгая обработка точности чисел, например `Decimal`.
+Это **учебный прототип**, а не сервис инвестиционных рекомендаций. Сценарии «что, если» не являются прогнозом доходности. Сейчас один процентный шок применяется ко всем акциям, облигации пересчитываются по **линейному приближению модифицированной дюрации** (без учёта купонов, выпуклости и кредитных спредов), а денежные средства не переоцениваются. Не учитываются торговые издержки, налоги, валютные курсы, плечо и короткие позиции. HHI и Effective Holdings учитывают концентрацию по тикерам, включая денежные позиции, но не учитывают корреляции, волатильность и общих эмитентов. Для денежных расчётов в реальной системе потребуется более строгая обработка точности чисел, например `Decimal`.
 
 ---
 
 ### English summary
 
-**Portfolio X-Ray** is a Python-based educational investment portfolio risk and stress-testing prototype. The implemented domain models support asset types, position values and portfolio weights. The Scenario Engine models stock percentage shocks, approximate bond repricing via modified duration, cash positions, and portfolio-level/asset-level P&L. The latest local test run reported **126 passed, 3 expected failures**. Planned features include risk analytics, an interactive dashboard, T-Invest MCP integration and explainable AI summaries. **Live market data, trading, the dashboard and AI features are not implemented.**
+**Portfolio X-Ray** is a Python-based educational investment portfolio risk and stress-testing prototype. The implemented domain models support asset types, position values and portfolio weights. The Scenario Engine models stock percentage shocks, approximate bond repricing via modified duration, cash positions, and portfolio-level/asset-level P&L. Risk Analytics provides asset-class and ticker allocations, maximum ticker weight, HHI, effective holdings and a unified report. Separate local test runs reported **128 passed, 3 expected failures** for the baseline and **24 passed** for risk analytics. Planned features include an interactive dashboard, T-Invest MCP integration and explainable AI summaries. **Live market data, trading, the dashboard and AI features are not implemented.**
