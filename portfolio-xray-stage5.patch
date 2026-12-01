@@ -1,0 +1,474 @@
+diff --git a/README-DASHBOARD.md b/README-DASHBOARD.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..536c0eae34a4dcc60f60a3a6e3551d146945a029
+--- /dev/null
++++ b/README-DASHBOARD.md
+@@ -0,0 +1,48 @@
++# Portfolio X-Ray — Dashboard review (Stage 5)
++
++Локальная версия для проверки перед публикацией. GitHub не изменён.
++
++## Запуск на Windows
++
++1. Распаковать архив в отдельную папку. Нужен Python 3.11+.
++2. Запустить `start_dashboard.bat` двойным щелчком. При первом запуске установятся FastAPI, Uvicorn и Pydantic (нужен интернет).
++3. Открыть http://127.0.0.1:8000 в браузере. Для остановки — Ctrl+C в окне сервера.
++
++Вручную (из корня распакованного архива):
++
++```powershell
++py -3 -m venv .venv
++.\.venv\Scripts\python.exe -m pip install -r requirements-dashboard.txt
++.\.venv\Scripts\python.exe -m uvicorn portfolio_xray.ui.dashboard:app --host 127.0.0.1 --port 8000
++```
++
++## Что проверить
++
++- Обзор: стоимость, условная дневная динамика, распределение, крупнейшие позиции.
++- Портфель: поиск, фильтры, сортировка, добавление. Кнопки с карандашом нет. Нажатие на название открывает карточку, где можно изменить или удалить позицию.
++- Стресс-тест: пресеты, отдельные шоки акций и доходностей облигаций, валютные шоки, LED-табло и P&L. Сценарий не изменяет исходные позиции.
++- Анализ рисков: HHI, эффективное число активов, максимальная доля, валютная структура и сравнение до/после.
++- Язык RU/EN, две темы, девять валют отображения. Настройки и позиции хранятся в localStorage; после изменения портфеля сценарий сбрасывается.
++
++## Архитектура и интеграция
++
++`portfolio_xray/ui/dashboard.py` — FastAPI и адаптер мультивалютных позиций. `ui/static/` — HTML/CSS/JS и графические ресурсы. Сервер вызывает `simulate_asset_with_scenario`, `calculate_pnl` и `analyze_portfolio` из существующего ядра. JavaScript отображает ответ, фильтрует и сортирует, суммирует готовые строки для выбранных активов. Переоценка не дублируется в JS. Валюта отображения — единица отчёта по фиксированному исходному курсу; валютные шоки определяются относительно USD (USD — единица расчёта; курсы в USD за единицу валюты, валюты отображения сохраняются). Индивидуальный шок облигации — изменение доходности в п.п., как в ядре. Отрицательная оценка облигации отклоняется, а не обрезается до нуля.
++
++Для автономного запуска приложены копии доменных и расчётных модулей, воспроизведённые по содержимому GitHub, прочитанному в этом диалоге (форматирование местами упрощено). Они не предназначены для перезаписи существующих файлов репозитория. При интеграции добавляются только `portfolio_xray/ui/dashboard.py`, `portfolio_xray/ui/static/`, `requirements-dashboard.txt`, `start_dashboard.bat`, `tests/test_dashboard.py` и документация. Сначала проверить актуальное состояние ветки, полный набор исходных тестов и совместимость, затем сделать отдельную ветку/PR.
++
++## Проверки и ограничения
++
++- `python -m pytest tests/test_dashboard.py -q`: 9 тестов прошли (версия 2) (для запуска нужны pytest и httpx).
++- JavaScript: `node --check portfolio_xray/ui/static/app.js`.
++- Chromium (предыдущая версия): проверены переходы, поиск/фильтры/сортировка, CRUD, сценарии и FX, темы, язык, валюта, адаптивная ширина. Из-за блокировки прямой навигации локального браузера тест использовал настоящий FastAPI TestClient через тестовый мост; полноценный сетевой запуск и перезагрузка с сохранением localStorage не проверены в браузере.
++- Реальные рыночные данные и брокерский импорт пока не подключены. Все котировки, в том числе SpaceX и Anthropic, условные. Дневной P&L — моделирование по условным изменениям, без учёта торговых операций.
++- Apple, NVIDIA, SpaceX, Anthropic: локальные SVG из https://github.com/simple-icons/simple-icons/tree/develop/icons (цвета изменены для отображения). Российские бренды — внешние изображения T-Invest CDN, доступность из среды не подтверждена; при сбое показывается тикер. Флаги — локальные векторные пиктограммы, упрощённые на малом размере. Шрифты загружаются из Google Fonts при наличии сети; резервные шрифты системные. Перед публичной публикацией проверить условия использования ресурсов и торговых марок.
++- Геральдический лев — собственная стилизованная эмблема референса, не официальный знак Stratton Oakmont. Расчёты концентрации не являются полной оценкой рыночного риска; облигации используют линейную модель дюрации. Данные не предназначены для инвестиционных решений.
++
++## Изменения версии 2
++
++- Основной текст 16 px, таблицы 15 px, подписи 14 px, заголовки панелей 18 px; компактная сетка сохранена.
++- Круглые значки и флаги; флаги США, Китая и ОАЭ выровнены по левому краю, чтобы сохранить их отличительные элементы.
++- USD — расчётная валюта. Все валютные пары в тикере вида XXX/USD, USD/USD не выводится. Для малых курсов увеличена точность. Дневная динамика и сценарная переоценка рассчитываются в USD и переводятся по фиксированному исходному курсу выбранной валюты.
++- В сценарии красный/зелёный показывает именно изменение от исходной котировки; нулевые изменения остаются нейтральными, а не имитируют рост или падение.
++- Новая версия не проходила полную браузерную проверку; серверные тесты и синтаксис JS проверяются отдельно.
+diff --git a/portfolio_xray/ui/dashboard.py b/portfolio_xray/ui/dashboard.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..f4b4867cb2a7a6096970ced18ea25c12c6509986
+--- /dev/null
++++ b/portfolio_xray/ui/dashboard.py
+@@ -0,0 +1,102 @@
++"""Local dashboard API; positions are normalized before entering the existing core."""
++from pathlib import Path
++from typing import Annotated, Literal
++from math import isfinite
++from fastapi import FastAPI, HTTPException
++from fastapi.staticfiles import StaticFiles
++from pydantic import BaseModel, Field, ConfigDict, field_validator
++from portfolio_xray.models.portfolio import Asset, AssetType, Portfolio
++from portfolio_xray.models.scenario import Scenario
++from portfolio_xray.core.scenarios import simulate_asset_with_scenario, calculate_pnl
++from portfolio_xray.core.risk import analyze_portfolio
++
++# Demo inputs originally quoted in RUB; normalize once to USD per currency unit.
++_RUB_RATES = {'RUB':1,'USD':92.5,'EUR':100.2,'CNY':12.8,'GBP':118.5,'CHF':105.2,'JPY':.62,'HKD':11.85,'AED':25.19}
++_RUB_DAY = dict(zip(_RUB_RATES,[0,.61,-.23,.32,.24,-.11,.13,-.18,.61]))
++FX = {c: v/_RUB_RATES['USD'] for c,v in _RUB_RATES.items()}
++FX_DAY = {c: ((1+d/100)/(1+_RUB_DAY['USD']/100)-1)*100 for c,d in _RUB_DAY.items()}
++NAMES = [('RUB','Рубли','Russian ruble'),('USD','Доллар США','US dollar'),('EUR','Евро','Euro'),('CNY','Китайский юань','Chinese yuan'),('GBP','Фунт стерлингов','Pound sterling'),('CHF','Швейцарский франк','Swiss franc'),('JPY','Японская иена','Japanese yen'),('HKD','Гонконгский доллар','Hong Kong dollar'),('AED','Дирхам ОАЭ','UAE dirham')]
++SEED = [('SBER','Сбербанк','Sberbank','stock','RUB',305.42,130,1.24,0,False),('GAZP','Газпром','Gazprom','stock','RUB',128.31,150,-.82,0,False),('LKOH','Лукойл','Lukoil','stock','RUB',6342.5,3,.43,0,False),('NVDA','NVIDIA','NVIDIA','stock','USD',136.2,3,2.18,0,False),('AAPL','Apple','Apple','stock','USD',221,1,-.46,0,False),('SPACEX','SpaceX','SpaceX','stock','USD',200,2,2.72,0,True),('ANTHROPIC','Anthropic','Anthropic','stock','USD',150,2,-1.35,0,True),('OFZ','Гособлигации','Government bonds','bond','RUB',982.5,15,-.15,3.2,False)] + [(c,ru,en,'cash',c,1,10000 if c=='RUB' else round(12000/_RUB_RATES[c]),0,0,False) for c,ru,en in NAMES]
++PRESETS = {'neutral':[0,0],'market_crash':[-30,2],'bull_market':[20,-1],'interest_rate_shock':[-10,3],'recession':[-20,-1.5]}
++Number = Annotated[float, Field(ge=0,le=1e9,allow_inf_nan=False)]
++StockShock = Annotated[float, Field(ge=-100,le=1000,allow_inf_nan=False)]
++BondShock = Annotated[float, Field(ge=-100,le=100,allow_inf_nan=False)]
++FXShock = Annotated[float, Field(ge=-99,le=1000,allow_inf_nan=False)]
++class Position(BaseModel):
++    model_config = ConfigDict(extra='forbid')
++    ticker: str = Field(pattern=r'^[A-Z0-9][A-Z0-9._-]{0,19}$')
++    ru: str = Field(min_length=1,max_length=80)
++    en: str = Field(min_length=1,max_length=80)
++    type: Literal['stock','bond','cash']
++    currency: str
++    price: Number
++    quantity: Number
++    day_change: Annotated[float, Field(gt=-100,le=1000,allow_inf_nan=False)] = 0
++    duration: Annotated[float, Field(ge=0,le=100,allow_inf_nan=False)] = 0
++    synthetic: bool = True
++    @field_validator('currency')
++    @classmethod
++    def known_currency(cls,v):
++        if v not in FX: raise ValueError('Unknown currency')
++        return v
++class Request(BaseModel):
++    model_config = ConfigDict(extra='forbid')
++    positions: list[Position] = Field(max_length=200)
++    base: str = 'RUB'
++    stock: StockShock = 0
++    bond: BondShock = 0
++    stock_overrides: dict[str,StockShock] = Field(default_factory=dict,max_length=200)
++    bond_overrides: dict[str,BondShock] = Field(default_factory=dict,max_length=200)
++    fx: dict[str,FXShock] = Field(default_factory=dict,max_length=9)
++    @field_validator('base')
++    @classmethod
++    def known_base(cls,v):
++        if v not in FX: raise ValueError('Unknown currency')
++        return v
++
++def calculate(req: Request):
++    if len({p.ticker for p in req.positions}) != len(req.positions): raise ValueError('Duplicate tickers')
++    if any(c not in FX or c=='USD' for c in req.fx): raise ValueError('Unknown FX shock currency')
++    for p in req.positions:
++        if p.type=='cash' and p.price!=1: raise ValueError('Currency unit price must be 1')
++    scenario=Scenario('Dashboard', req.stock, req.bond, req.stock_overrides, req.bond_overrides)
++    before,after=Portfolio(),Portfolio()
++    rows=[]
++    for p in req.positions:
++        local=p.price*p.quantity
++        asset=Asset(p.ticker,p.en,local,AssetType(p.type),p.duration)
++        # Use unit price too, so zero-quantity positions still have a scenario quote.
++        unit=Asset(p.ticker,p.en,p.price,AssetType(p.type),p.duration)
++        try:
++            simulated_price=simulate_asset_with_scenario(unit,scenario)
++        except ValueError as e:
++            raise ValueError(f'{p.ticker}: {e}') from e
++        current_fx=FX[p.currency]; future_fx=current_fx*(1+req.fx.get(p.currency,0)/100)
++        orig=local*current_fx/FX[req.base]
++        # fixed baseline reporting rate, so currency selection changes units only (USD numeraire)
++        new=simulated_price*p.quantity*future_fx/FX[req.base]
++        prior=orig/((1+p.day_change/100)*(1+FX_DAY[p.currency]/100))
++        before.add_asset(Asset(p.ticker,p.en,orig,asset.asset_type,p.duration))
++        after.add_asset(Asset(p.ticker,p.en,new,asset.asset_type,p.duration))
++        quote=p.price*current_fx if p.type=='cash' else p.price
++        sim_quote=simulated_price*future_fx if p.type=='cash' else simulated_price
++        rows.append(dict(**p.model_dump(),value=orig,after=new,pnl=new-orig,day=orig-prior,sort_price=p.price*current_fx/FX[req.base],quote=quote,sim_quote=sim_quote,quote_change=FX_DAY[p.currency] if p.type=='cash' else p.day_change,sim_change=(sim_quote/quote-1)*100 if quote else 0))
++    def report(port):
++        r=analyze_portfolio(port)
++        return dict(total=r.total_value,types={k.value:v for k,v in r.asset_type_weights.items()},weights=dict(r.ticker_weights),hhi=r.hhi,effective=r.effective_holdings,max=r.max_weight)
++    b,a=report(before),report(after)
++    for r in rows: r.update(weight=b['weights'].get(r['ticker'],0),after_weight=a['weights'].get(r['ticker'],0))
++    pnl,pct=calculate_pnl(b['total'],a['total'])
++    day=sum(r['day'] for r in rows); prior=b['total']-day
++    exposure={c:sum(r['after'] for r in rows if r['currency']==c)/a['total']*100 if a['total'] else 0 for c in FX}
++    return dict(rows=rows,before=b,after=a,pnl=pnl,pct=pct,day=day,day_pct=day/prior*100 if prior else 0,exposure=exposure)
++app=FastAPI(title='Portfolio X-Ray Dashboard',version='0.2.0')
++@app.get('/api/demo')
++def demo():
++    keys=['ticker','ru','en','type','currency','price','quantity','day_change','duration','synthetic']
++    return {'positions':[dict(zip(keys,a)) for a in SEED],'rates':FX,'rate_reference':'USD','currencies':NAMES,'presets':PRESETS}
++@app.post('/api/analyze')
++def analyze(req:Request):
++    try: return calculate(req)
++    except ValueError as e: raise HTTPException(422,str(e)) from e
++app.mount('/',StaticFiles(directory=Path(__file__).parent/'static',html=True),name='dashboard')
+diff --git a/portfolio_xray/ui/static/app.js b/portfolio_xray/ui/static/app.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..c3a6c63260dc3db9805fe4296b5b470b4654fd43
+--- /dev/null
++++ b/portfolio_xray/ui/static/app.js
+@@ -0,0 +1,65 @@
++'use strict';
++const $=id=>document.getElementById(id),main=$('main');
++const read=(key,def)=>{try{return JSON.parse(localStorage.getItem('pxr.'+key))??def}catch{return def}},save=(key,value)=>{try{localStorage.setItem('pxr.'+key,JSON.stringify(value))}catch{}};
++let scenarioTimer, pending=false;
++let lang=read('language','ru')==='en'?'en':'ru',theme=read('theme','light')==='dark'?'dark':'light',page='overview',base='RUB',positions=[],rates={},currencies=[],presets={},data=null,mode='neutral',stock=0,bond=0,fx={},stockOverrides={},bondOverrides={},query='',filter='all',sortKey='value',dir=-1,paused=false,serial=0,timer;
++const tr=(en,ru)=>lang==='ru'?ru:en,locale=()=>lang==='ru'?'ru-RU':'en-US',fmt=(n,d=0)=>Number(n).toLocaleString(locale(),{minimumFractionDigits:d,maximumFractionDigits:d}),cash=(n,c=base)=>Number(n).toLocaleString(locale(),{style:'currency',currency:c,minimumFractionDigits:0,maximumFractionDigits:c==='JPY'?0:2}),signed=n=>(n>1e-8?'+':'')+cash(n),pct=n=>(n>1e-8?'+':'')+fmt(n,2)+'%',cls=n=>n>1e-8?'up':n< -1e-8?'down':'neutral';
++const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
++const flags={RUB:'ru',USD:'us',EUR:'eu',CNY:'cn',GBP:'gb',CHF:'ch',JPY:'jp',HKD:'hk',AED:'ae'};
++const flagEmoji={RUB:'🇷🇺',USD:'🇺🇸',EUR:'🇪🇺',CNY:'🇨🇳',GBP:'🇬🇧',CHF:'🇨🇭',JPY:'🇯🇵',HKD:'🇭🇰',AED:'🇦🇪'};
++const cdn='https://invest-brands.cdn-tinkoff.ru/';
++const logos={SBER:cdn+'RU0009029540x160.png',GAZP:cdn+'RU0007661625x160.png',LKOH:cdn+'RU0009024277x160.png',NVDA:'brands/nvidia.svg',AAPL:'brands/apple.svg',SPACEX:'brands/spacex.svg',ANTHROPIC:'brands/anthropic.svg'};
++const colors={SBER:'#16864d',GAZP:'#2788bb',LKOH:'#d63b3b',NVDA:'#79ac27',AAPL:'#777580',SPACEX:'#48536d',ANTHROPIC:'#ce815e',OFZ:'#99507a',USD:'#7750c0',EUR:'#168fa6',CNY:'#dd493b',RUB:'#ae8d40',GBP:'#825a99',CHF:'#c85d59',JPY:'#bd517c',HKD:'#ab5060',AED:'#b68b32'};
++const color=t=>Object.hasOwn(colors,t)?colors[t]:['#b45b83','#b18c34','#7556b3','#198d95','#bf523c'][[...t].reduce((n,c)=>n+c.charCodeAt(0),0)%5];
++const kinds=[['stock','Stocks','Акции','#28654f'],['bond','Bonds','Облигации','#cb8540'],['cash','Cash & FX','Валюты','#8060b4']];
++const type=a=>{const k=kinds.find(k=>k[0]===a.type);return tr(k[1],k[2])};
++const icons={overview:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',portfolio:'<rect x="3" y="6" width="18" height="15" rx="2"/><path d="M8 6V3h8v3M3 13h18"/>',stress:'<path d="M2 12h5l3-8 4 16 3-8h5"/>',risk:'<path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6Z"/><path d="m9 12 2 2 4-4"/>',search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',x:'<path d="m6 6 12 12M6 18 18 6"/>',bond:'<path d="m3 8 9-5 9 5H3Zm1 12h16M6 10v7m6-7v7m6-7v7"/>'};
++const icon=k=>`<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">${icons[k]}</svg>`;
++function logo(a){const flag=a.type==='cash'&&flags[a.currency],src=flag?'flags/'+flags[a.currency]+'.svg':Object.hasOwn(logos,a.ticker)?logos[a.ticker]:null;return `<span class="logo ${flag?'flag':src?.startsWith('brands/')?'brand-local':''}" data-mark="${esc(flag?a.currency:a.ticker)}"><span class="fallback">${flag?flagEmoji[a.currency]:a.type==='bond'?icon('bond'):esc(a.ticker.slice(0,3))}</span>${src?`<img src="${src}" alt="" onload="this.classList.add('loaded')" onerror="this.hidden=true" loading="lazy">`:''}</span>`}
++const bar=(c,w)=>`<div class="bar"><i style="background:${c};width:${Math.max(0,Math.min(100,w))}%"></i></div>`;
++const currencyOptions=(sel=base)=>currencies.map(([c,ru,en])=>`<option value="${c}" ${c===sel?'selected':''}>${c}</option>`).join('');
++const currency=()=>`<select class="currency" id="base" aria-label="${tr('Display currency','Валюта отображения')}">${currencyOptions()}</select>`;
++const heading=(en,ru,extra='')=>`<div class="heading"><h1>${tr(en,ru)}</h1>${extra}</div>`;
++const name=a=>esc(a[lang]);
++const asset=a=>`<div class="asset">${logo(a)}<div><b class="mono">${esc(a.ticker)}</b><div class="sub">${name(a)}${a.synthetic?' · '+tr('Synthetic','Синтетический'):''}</div></div></div>`;
++const barAsset=a=>`<div class="barasset">${logo(a)}<b>${esc(a.ticker)}</b></div>`;
++function notify(msg){$('toast').textContent=msg;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,4500)}
++async function api(payload){const res=await fetch('/api/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const result=await res.json();if(!res.ok)throw new Error(typeof result.detail==='string'?result.detail:tr('Invalid input','Некорректные данные'));return result}
++const request=(list=positions)=>({positions:list,base,stock,bond,fx,stock_overrides:stockOverrides,bond_overrides:bondOverrides});
++async function refresh(full=true){clearTimeout(scenarioTimer);pending=true;const ticket=++serial;try{const result=await api(request());if(ticket!==serial)return false;data=result;pending=false;save('base',base);if(full)render();else{const results=$('results');if(results)results.innerHTML=stressResults();wireGo();ticker()}const error=$('scenarioError');if(error)error.textContent='';return true}catch(e){if(ticket===serial){pending=false;const error=$('scenarioError');if(error){error.textContent=tr('Calculation rejected: ','Расчёт отклонён: ')+e.message;$('results').innerHTML=`<div class="panel error">${tr('Correct the scenario parameters. No new result is available.','Исправь параметры сценария. Новый результат недоступен.')}</div>`;data=null;renderTickerEmpty()}else notify(e.message)}return false}}
++function allocation(s){const w=kinds.map(k=>s.types[k[0]]||0);return `<div class="panel"><h2>${tr('Asset allocation','Структура портфеля')}</h2><div class="donutwrap"><div class="donut" style="background:${s.total?`conic-gradient(${kinds[0][3]} 0% ${w[0]}%,${kinds[1][3]} ${w[0]}% ${w[0]+w[1]}%,${kinds[2][3]} ${w[0]+w[1]}% 100%)`:'var(--track)'}"><div class="hole"><b style="font-size:27px">${positions.length}</b><span class="sub">${tr('assets','активов')}</span></div></div><div class="legend">${kinds.map((k,i)=>`<div class="legendrow"><span class="swatch" style="background:${k[3]}"></span>${tr(k[1],k[2])}<b>${fmt(w[i],1)}%</b></div>`).join('')}</div></div></div>`}
++function overview(){const s=data.before,rows=data.rows,top=[...rows].sort((a,b)=>b.value-a.value).slice(0,5),best=[...rows].filter(a=>a.day>0).sort((a,b)=>b.day-a.day).slice(0,3),worst=[...rows].filter(a=>a.day<0).sort((a,b)=>a.day-b.day).slice(0,3);
++const movers=(r,title)=>`<div class="panel"><h2>${title}</h2>${r.map(a=>`<div class="mover">${logo(a)}<b class="mono filler">${esc(a.ticker)}</b><span class="${cls(a.day)}">${signed(a.day)}</span></div>`).join('')||`<p class="sub">${tr('No positions','Нет позиций')}</p>`}</div>`;
++return heading('Overview','Обзор',`<span class="sub">${tr('Demo portfolio','Демо-портфель')}</span>`)+`<div class="summarygrid"><div class="panel valuepanel"><div class="flex"><span class="sub">${tr('Portfolio value','Стоимость портфеля')}</span>${currency()}</div><div class="number">${cash(s.total)}</div><span class="sub">${tr('Total market value','Общая стоимость')}</span></div><div class="panel"><span class="sub">${tr('Daily P&L (USD basis)','Изменение за день (база USD)')}</span><div class="number ${cls(data.day)}">${signed(data.day)}</div><span class="${cls(data.day)}">${pct(data.day_pct)}</span></div><div class="panel"><span class="sub">${tr('Positions','Позиций')}</span><div class="number">${positions.length}</div><button class="link" data-go="portfolio">${tr('Manage holdings','Управление активами')} →</button></div></div><div class="split">${allocation(s)}<div class="panel"><div class="flex"><h2>${tr('Largest positions','Крупнейшие позиции')}</h2><button class="link" data-go="portfolio">${tr('View all','Все активы')} →</button></div>${top.map(a=>`<div class="barrow">${barAsset(a)}${bar(color(a.ticker),a.weight)}<span class="right">${fmt(a.weight,1)}%</span></div>`).join('')}</div></div><div class="split">${movers(best,tr('Top gainers · 1D','Лидеры роста · день'))}${movers(worst,tr('Top losers · 1D','Лидеры падения · день'))}</div>`}
++const cols=[['ticker','Asset','Актив'],['type','Type','Тип'],['sort_price','Price','Цена'],['quantity','Qty','Кол-во'],['value','Value','Стоимость'],['weight','Weight','Доля'],['day','P&L 1D','P&L 1D']];
++function sortOptions(){return cols.flatMap(c=>[1,-1].map(d=>`<option value="${c[0]}:${d}" ${c[0]===sortKey&&d===dir?'selected':''}>${tr(c[1],c[2])} ${d===1?'↑':'↓'}</option>`)).join('')}
++function portfolio(){return heading('Portfolio','Портфель',`<div class="flex">${currency()}<button class="primary" id="add">+ ${tr('Add asset','Добавить актив')}</button></div>`)+`<div class="panel"><div class="flex"><h2>${tr('Holdings','Активы')}</h2><span class="sub" id="count"></span></div><div class="filtergrid"><div class="search">${icon('search')}<input id="search" aria-label="${tr('Search','Поиск')}" value="${esc(query)}" placeholder="${tr('Ticker, company, currency','Тикер, компания, валюта')}"><button id="clear" aria-label="${tr('Clear','Очистить')}">${icon('x')}</button></div><select id="sort" aria-label="${tr('Sort','Сортировка')}">${sortOptions()}</select></div><div class="filters">${[['all','All','Все'],...kinds,['synthetic','Synthetic','Синтетические']].map(k=>`<button data-filter="${k[0]}" class="${filter===k[0]?'active':''}">${tr(k[1],k[2])} · ${positions.filter(a=>k[0]==='all'||(k[0]==='synthetic'?a.synthetic:a.type===k[0])).length}</button>`).join('')}<button id="reset">${tr('Reset','Сбросить')}</button></div><div id="table"></div><div class="sub mini-gap">${tr('Select an asset name to open its details and edit it.','Нажми на название актива, чтобы открыть его карточку.')}</div></div>`}
++function table(){let rows=data.rows.filter(a=>(filter==='all'||(filter==='synthetic'?a.synthetic:a.type===filter))&&[a.ticker,a.ru,a.en,a.currency,type(a)].join(' ').toLowerCase().includes(query.trim().toLowerCase()));rows.sort((a,b)=>dir*(sortKey==='ticker'?a.ticker.localeCompare(b.ticker):sortKey==='type'?type(a).localeCompare(type(b),locale()):a[sortKey]-b[sortKey])||a.ticker.localeCompare(b.ticker));$('count').textContent=`${rows.length} / ${positions.length}`;$('sort').value=sortKey+':'+dir;main.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('active',b.dataset.filter===filter));
++// Selection totals are sums of server-calculated values; no repricing in the UI.
++let v=rows.reduce((n,a)=>n+a.value,0),d=rows.reduce((n,a)=>n+a.day,0);$('table').innerHTML=`<div class="tablewrap"><table><thead><tr>${cols.map(c=>`<th aria-sort="${sortKey===c[0]?(dir===1?'ascending':'descending'):'none'}"><button data-sort="${c[0]}" class="${sortKey===c[0]?'active':''}">${tr(c[1],c[2])} ${sortKey===c[0]?(dir===1?'↑':'↓'):'↕'}</button></th>`).join('')}</tr></thead><tbody>${rows.map(a=>`<tr><td><button class="asset-link" data-asset="${esc(a.ticker)}" aria-label="${tr('Open','Открыть')} ${esc(a.ticker)}">${asset(a)}</button></td><td>${type(a)}</td><td>${cash(a.price,a.currency)}</td><td>${fmt(a.quantity,Math.min(4,(String(a.quantity).split('.')[1]||'').length))}</td><td>${cash(a.value)}</td><td>${fmt(a.weight,1)}%</td><td class="${cls(a.day)}">${signed(a.day)}</td></tr>`).join('')}</tbody></table></div>${rows.length?'':`<p class="sub" style="text-align:center;padding:16px">${tr('No assets found','Активы не найдены')}</p>`}<div class="totals"><div class="sub">${tr('Selected value','Стоимость выбранных')}<b>${cash(v)}</b></div><div class="sub">${tr('Portfolio share','Доля в портфеле')}<b>${fmt(rows.reduce((n,a)=>n+a.weight,0),1)}%</b></div><div class="sub">P&L 1D<b class="${cls(d)}">${signed(d)}</b></div></div>`;
++$('table').querySelectorAll('[data-sort]').forEach(b=>b.onclick=()=>{let k=b.dataset.sort;dir=k===sortKey?-dir:['ticker','type'].includes(k)?1:-1;sortKey=k;table()});$('table').querySelectorAll('[data-asset]').forEach(b=>b.onclick=()=>editor(b.dataset.asset))}
++function wirePortfolio(){$('add').onclick=()=>editor(null);$('search').oninput=e=>{query=e.target.value;table()};$('clear').onclick=()=>{query='';$('search').value='';$('search').focus();table()};$('sort').onchange=e=>{let [k,d]=e.target.value.split(':');sortKey=k;dir=+d;table()};main.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;table()});$('reset').onclick=()=>{query='';$('search').value='';filter='all';sortKey='value';dir=-1;table()};table()}
++function editor(ticker){const old=positions.find(a=>a.ticker===ticker),a=old||{ticker:'',ru:'',en:'',type:'stock',currency:'USD',price:100,quantity:1,duration:3,day_change:0,synthetic:true};const dialog=$('editor');dialog.innerHTML=`<div class="flex"><h2>${old?tr('Asset details','Карточка актива'):tr('New synthetic asset','Новый синтетический актив')}</h2><button id="closeEditor" aria-label="${tr('Close','Закрыть')}">${icon('x')}</button></div><form id="assetForm"><div class="formgrid"><label class="field">${tr('Ticker','Тикер')}<input name="ticker" required maxlength="20" value="${esc(a.ticker)}" placeholder="MYASSET" ${old?'readonly':''}></label><label class="field">${tr('Name','Название')}<input name="name" required maxlength="80" value="${name(a)}"></label><label class="field">${tr('Asset class','Тип актива')}<select name="type">${kinds.map(k=>`<option value="${k[0]}" ${a.type===k[0]?'selected':''}>${tr(k[1],k[2])}</option>`).join('')}</select></label><label class="field">${tr('Currency','Валюта')}<select name="currency">${currencyOptions(a.currency)}</select></label><label class="field">${tr('Unit price','Цена единицы')}<input name="price" type="number" required min="0" max="1000000000" step="any" value="${a.price}"></label><label class="field">${tr('Quantity','Количество')}<input name="quantity" type="number" required min="0" max="1000000000" step="any" value="${a.quantity}"></label><label class="field" id="durWrap">${tr('Modified duration','Модифицированная дюрация')}<input name="duration" type="number" required min="0" max="100" step="any" value="${a.duration}"></label></div><div class="actions"><button type="submit" class="primary">${tr('Save','Сохранить')}</button><button type="button" id="cancelEditor">${tr('Cancel','Отмена')}</button>${old?`<button type="button" id="deleteAsset" class="down">${tr('Delete','Удалить')}</button>`:''}</div><div id="editorError" class="error" role="alert"></div></form>`;let f=$('assetForm'),fields=f.elements;
++function adjust(){$('durWrap').hidden=fields.type.value!=='bond';$('durWrap').style.display=fields.type.value==='bond'?'grid':'none';fields.price.readOnly=fields.type.value==='cash';if(fields.price.readOnly)fields.price.value=1}adjust();fields.type.onchange=adjust;$('closeEditor').onclick=$('cancelEditor').onclick=()=>dialog.close();
++async function commit(list){try{const result=await api({...request(list),stock:0,bond:0,fx:{},stock_overrides:{},bond_overrides:{}});positions=list;data=result;mode='neutral';stock=0;bond=0;fx={};stockOverrides={};bondOverrides={};save('positions',positions);dialog.close();render();notify(tr('Portfolio updated; scenario reset','Портфель обновлён; сценарий сброшен'))}catch(e){$('editorError').textContent=e.message}}
++f.onsubmit=e=>{e.preventDefault();let t=fields.ticker.value.trim().toUpperCase(),n=fields.name.value.trim();if(!/^[A-Z0-9][A-Z0-9._-]{0,19}$/.test(t)||!n||(!old&&positions.some(p=>p.ticker===t))){$('editorError').textContent=tr('Use a unique ticker and a name.','Укажи уникальный тикер и название.');return}const p={ticker:t,ru:old&&lang==='en'?old.ru:n,en:old&&lang==='ru'?old.en:n,type:fields.type.value,currency:fields.currency.value,price:Number(fields.price.value),quantity:Number(fields.quantity.value),duration:fields.type.value==='bond'?Number(fields.duration.value):0,day_change:old?old.day_change:0,synthetic:old?old.synthetic:true};commit(old?positions.map(x=>x.ticker===t?p:x):[...positions,p])};if(old)$('deleteAsset').onclick=()=>{if(confirm(tr('Delete this asset?','Удалить этот актив?')))commit(positions.filter(p=>p.ticker!==ticker))};dialog.showModal()}
++const presetNames=[['neutral','Baseline','Исходный'],['market_crash','Market crash','Обвал рынка'],['bull_market','Bull market','Рост рынка'],['interest_rate_shock','Rate shock','Шок ставок'],['recession','Recession','Рецессия'],['custom','Custom','Свой сценарий']];
++function controls(){return `<div class="panel"><h2>${tr('Scenario parameters','Параметры сценария')}</h2><div class="presets">${presetNames.map(p=>`<button data-preset="${p[0]}" class="preset ${p[0]===mode?'active':''}">${tr(p[1],p[2])}<span class="sub">${p[0]==='custom'?tr('Manual','Ручная настройка'):`${presets[p[0]][0]}% · ${presets[p[0]][1]>0?'+':''}${presets[p[0]][1]} ${tr('pp','п. п.')}`}</span></button>`).join('')}</div><label class="field"><span class="flex">${tr('Stock prices','Цены акций')}<span class="reading ${cls(stock)}" id="stockValue">${pct(stock)}</span></span><input id="stock" type="range" min="-100" max="100" value="${stock}"><span class="flex sub"><span>−100%</span><span>+100%</span></span></label><label class="field mini-gap"><span class="flex">${tr('Bond yields','Доходность облигаций')}<span class="reading" id="bondValue">${fmt(bond,1)} ${tr('pp','п. п.')}</span></span><input id="bond" type="range" min="-5" max="10" step=".5" value="${bond}"><span class="flex sub"><span>−5</span><span>+10</span></span></label><details><summary>${tr('Currency shocks','Валютные шоки')}</summary><div class="formgrid">${currencies.filter(c=>c[0]!=='USD').map(([c])=>`<label class="field">${flagEmoji[c]} ${c}/USD · %<input type="number" min="-99" max="1000" step="any" data-fx="${c}" value="${fx[c]||0}"></label>`).join('')}</div></details><details><summary>${tr('Individual asset shocks','Шоки отдельных активов')}</summary><div class="formgrid">${positions.filter(a=>a.type!=='cash').map(a=>`<label class="field">${esc(a.ticker)} · ${a.type==='bond'?tr('yield pp','доходность, п. п.'):'%'}<input type="number" min="-100" max="${a.type==='bond'?100:1000}" step="any" data-shock="${esc(a.ticker)}" data-type="${a.type}" value="${(a.type==='bond'?bondOverrides:stockOverrides)[a.ticker]??''}" placeholder="${tr('General','Общий')}"></label>`).join('')}</div></details><p class="sub">${tr('Simulation, not a forecast. FX shocks are relative to USD. Individual bond shocks are yield changes in percentage points.','Симуляция, не прогноз. Валютные шоки относительно USD. Индивидуальные шоки облигаций — изменения доходности в п. п.')}</p><div id="scenarioError" class="error" role="alert"></div></div>`}
++function stressResults(){if(!data)return `<div class="panel error">${tr('Correct the scenario parameters.','Исправь параметры сценария.')}</div>`;let rows=[...data.rows].filter(a=>Math.abs(a.pnl)>1e-8).sort((a,b)=>Math.abs(b.pnl)-Math.abs(a.pnl)),max=Math.max(1,...rows.map(a=>Math.abs(a.pnl)));return `<div class="panel"><div class="flex"><h2>${tr('Scenario P&L','Результат сценария')}</h2><span class="${cls(data.pnl)}">${data.before.total?pct(data.pct):'—'}</span></div><div class="number ${cls(data.pnl)}">${signed(data.pnl)}</div><div class="totals" style="grid-template-columns:1fr 1fr"><div class="sub">${tr('Before','До сценария')}<b>${cash(data.before.total)}</b></div><div class="sub">${tr('After','После сценария')}<b>${cash(data.after.total)}</b></div></div></div><div class="panel section"><h2>${tr('Contribution to P&L','Вклад активов в результат')}</h2>${rows.map(a=>`<div class="impact">${barAsset(a)}<div class="bipolar"><div><i style="width:${a.pnl<0?-a.pnl/max*100:0}%;background:var(--red)"></i></div><div><i style="width:${a.pnl>0?a.pnl/max*100:0}%;background:var(--green)"></i></div></div><span class="${cls(a.pnl)} right">${signed(a.pnl)}</span></div>`).join('')||`<p class="sub">${tr('Adjust the scenario to see its impact.','Измени параметры, чтобы увидеть результат.')}</p>`}<button class="link mini-gap" data-go="risk">${tr('Analyze risks','Анализ изменения рисков')} →</button></div>`}
++function stress(){return heading('Stress testing','Стресс-тест',currency())+`<div class="stressgrid">${controls()}<div id="results">${stressResults()}</div></div>`}
++function risk(){const b=data.before,s=data.after,top=[...data.rows].sort((a,b)=>b.after_weight-a.after_weight),exp=Object.entries(data.exposure).filter(a=>a[1]>0).sort((a,b)=>b[1]-a[1]),rows=[['HHI',b.hhi,s.hhi,3,1,-1],[tr('Effective holdings','Эфф. число активов'),b.effective,s.effective,2,Math.max(1,positions.length),1],[tr('Maximum weight','Максимальная доля'),b.max,s.max,1,100,-1]];return heading('Risk analysis','Анализ рисков',`<span class="sub">${mode==='neutral'?tr('Baseline','Исходный портфель'):tr('Scenario results','Результат сценария')}</span>`)+`<div class="riskgrid">${rows.map((r,i)=>{let valid=b.total&&s.total,d=r[2]-r[1],score=valid?d*r[5]:0,c=score>1e-8?'var(--green)':score< -1e-8?'var(--red)':'var(--muted)',suffix=i===2?'%':'';return `<div class="panel"><span class="sub">${r[0]}</span><div class="number">${s.total?fmt(r[2],r[3])+suffix:'—'}</div>${mode!=='neutral'?`<div class="sub">${tr('Before','До')}: ${b.total?fmt(r[1],r[3])+suffix:'—'} <span style="color:${c}">${valid?(d>0?'+':'')+fmt(d,r[3])+(i===2?tr(' pp',' п. п.'):''):'—'}</span></div><div class="comparison">${bar('#a89478',r[1]/r[4]*100)}${bar(c,r[2]/r[4]*100)}</div>`:`<div class="sub">${i===0?tr('Concentration index','Индекс концентрации'):i===1?tr('Diversification','Диверсификация'):s.total?esc(top[0].ticker):'—'}</div>`}</div>`}).join('')}</div><div class="split"><div class="panel"><h2>${tr('Asset concentration','Концентрация по тикерам')}</h2><div class="scroll-bars">${top.map(a=>`<div class="barrow">${barAsset(a)}${bar(color(a.ticker),a.after_weight)}<span class="right">${fmt(a.after_weight,1)}%</span></div>`).join('')}</div></div><div class="panel"><h2>${tr('Currency exposure','Валютная зависимость')}</h2>${exp.map(([c,w])=>`<div class="barrow">${barAsset({ticker:c,currency:c,type:'cash'})}${bar(color(c),w)}<span class="right">${fmt(w,1)}%</span></div>`).join('')}<p class="sub">${tr('Grouped by quote currency, including securities.','По валюте котировки, включая ценные бумаги.')}</p></div></div><div class="panel section flex"><span class="sub">${mode==='neutral'?tr('Run a scenario to compare concentration metrics.','Запусти сценарий для сравнения показателей концентрации.'):tr('Bars compare concentration before and after.','Полоски показывают концентрацию до и после сценария.')}</span><button data-go="stress">${tr('Stress test','Стресс-тест')} →</button></div>`}
++function wireStress(){function update(){pending=true;serial++;mode='custom';main.querySelectorAll('[data-preset]').forEach(b=>b.classList.toggle('active',b.dataset.preset==='custom'));$('results').setAttribute('aria-busy','true');clearTimeout(scenarioTimer);scenarioTimer=setTimeout(()=>refresh(false).finally(()=>$('results')?.removeAttribute('aria-busy')),100)}main.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{clearTimeout(scenarioTimer);mode=b.dataset.preset;if(mode!=='custom'){[stock,bond]=presets[mode];fx={};stockOverrides={};bondOverrides={}}refresh()});$('stock').oninput=e=>{stock=+e.target.value;$('stockValue').textContent=pct(stock);$('stockValue').className='reading '+cls(stock);update()};$('bond').oninput=e=>{bond=+e.target.value;$('bondValue').textContent=fmt(bond,1)+' '+tr('pp','п. п.');update()};main.querySelectorAll('[data-fx]').forEach(e=>e.onchange=()=>{if(!e.reportValidity())return;fx[e.dataset.fx]=Number(e.value);update()});main.querySelectorAll('[data-shock]').forEach(e=>e.onchange=()=>{if(!e.reportValidity())return;let obj=e.dataset.type==='bond'?bondOverrides:stockOverrides;if(e.value==='')delete obj[e.dataset.shock];else obj[e.dataset.shock]=Number(e.value);update()})}
++const glyph={A:[14,17,17,31,17,17,17],B:[30,17,17,30,17,17,30],C:[14,17,16,16,16,17,14],D:[30,17,17,17,17,17,30],E:[31,16,16,30,16,16,31],F:[31,16,16,30,16,16,16],G:[14,17,16,23,17,17,15],H:[17,17,17,31,17,17,17],I:[31,4,4,4,4,4,31],J:[7,2,2,2,18,18,12],K:[17,18,20,24,20,18,17],L:[16,16,16,16,16,16,31],M:[17,27,21,21,17,17,17],N:[17,25,21,19,17,17,17],O:[14,17,17,17,17,17,14],P:[30,17,17,30,16,16,16],Q:[14,17,17,17,21,18,13],R:[30,17,17,30,20,18,17],S:[15,16,16,14,1,1,30],T:[31,4,4,4,4,4,4],U:[17,17,17,17,17,17,14],V:[17,17,17,17,17,10,4],W:[17,17,17,21,21,27,17],X:[17,17,10,4,10,17,17],Y:[17,17,10,4,4,4,4],Z:[31,1,2,4,8,16,31],0:[14,17,19,21,25,17,14],1:[4,12,4,4,4,4,14],2:[14,17,1,2,4,8,31],3:[30,1,1,14,1,1,30],4:[2,6,10,18,31,2,2],5:[31,16,16,30,1,1,30],6:[14,16,16,30,17,17,14],7:[31,1,2,4,8,8,8],8:[14,17,17,14,17,17,14],9:[14,17,17,15,1,1,14],'.':[0,0,0,0,0,12,12],'+':[0,4,4,31,4,4,0],'-':[0,0,0,31,0,0,0],'%':[25,26,2,4,8,11,19],'/':[1,2,2,4,8,8,16],'_':[0,0,0,0,0,0,31],' ':[0,0,0,0,0,0,0]};
++function led(s,c){let p='',u=2.2,w=s.length*6*u-u;[...s].forEach((ch,i)=>(glyph[ch]||glyph[' ']).forEach((n,y)=>{for(let x=0;x<5;x++)if(n&(1<<(4-x)))p+=`M${i*6*u+x*u} ${y*u}h1.8v1.8h-1.8Z`}));return `<svg role="img" aria-label="${esc(s)}" width="${w}" height="15.4" viewBox="0 0 ${w} 15.4" style="color:${c}"><path fill="${c}" d="${p}"/></svg>`}
++function renderTickerEmpty(){$('tickerStatus').textContent=tr('INVALID','ОШИБКА');$('tickerTrack').innerHTML=''}
++function ticker(){if(!data){renderTickerEmpty();return}let sim=mode!=='neutral'&&['stress','risk'].includes(page),track=$('tickerTrack');let html=data.rows.filter(a=>a.type!=='cash'||a.currency!=='USD').map(a=>{let d=sim?a.sim_change:a.quote_change,p=sim?a.sim_quote:a.quote,t=a.type==='cash'?a.currency+'/USD':a.ticker+(a.synthetic?' DEMO':'')+' '+a.currency;let precision=a.type==='cash'?(p<.01?6:4):2;d=Math.abs(d)<.005?0:d;return `<div class="quote">${led(`${t} ${p.toFixed(precision)} ${d>0?'+':''}${d.toFixed(2)}%`,d>0?'#39f345':d<0?'#ff383b':'#b4beb0')}<span style="color:#526050">|</span></div>`}).join('')||`<div class="quote">${led('NO ASSETS','#b4beb0')}</div>`;if(track.children.length!==2)track.innerHTML='<div class="ticker-group"></div><div class="ticker-group" aria-hidden="true"></div>';let g=track.firstElementChild;g.innerHTML=html;let w=g.getBoundingClientRect().width||300;g.innerHTML=html.repeat(Math.max(1,Math.ceil(document.querySelector('.ticker-window').clientWidth/w)));track.lastElementChild.innerHTML=g.innerHTML;track.style.setProperty('--speed',Math.max(8,g.getBoundingClientRect().width/55)+'s');$('tickerStatus').textContent=sim?tr('SIM Δ','СЦЕНАРИЙ Δ'):tr('DEMO 1D','ДЕМО 1D');$('tickerStatus').title=sim?tr('Change from baseline; unchanged quotes are neutral','Изменение от исходного курса; неизменившиеся котировки нейтральные'):tr('Demo daily change','Условное изменение за день')}
++function wireGo(){main.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go))}
++async function go(p){
++ if(pending){clearTimeout(scenarioTimer);await refresh();}
++ if(!data && p!=='stress'){stock=0;bond=0;fx={};stockOverrides={};bondOverrides={};mode='neutral';page=p;await refresh();return}
++ page=p;render();
++}
++function render(){document.documentElement.lang=lang;$('brandTag').textContent=tr('Investment risk analytics','Аналитика инвестиционных рисков');$('foot').textContent=tr('Synthetic data · Local dashboard','Демо-данные · Локальный дашборд');const pages=[['overview','Overview','Обзор'],['portfolio','Portfolio','Портфель'],['stress','Stress test','Стресс-тест'],['risk','Risk analysis','Анализ рисков']];$('nav').innerHTML=pages.map(p=>`<button data-page="${p[0]}" class="${page===p[0]?'active':''}" ${page===p[0]?'aria-current="page"':''}>${icon(p[0])}${tr(p[1],p[2])}</button>`).join('');$('nav').querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>go(b.dataset.page));main.innerHTML=page==='stress'?stress():!data?`<div class="panel error">${tr('No valid calculation.','Нет корректного расчёта.')}</div>`:page==='overview'?overview():page==='portfolio'?portfolio():risk();if($('base'))$('base').onchange=e=>{base=e.target.value;refresh()};if(page==='portfolio'&&data)wirePortfolio();if(page==='stress')wireStress();wireGo();ticker()}
++function setTheme(t){theme=t;document.documentElement.dataset.theme=t;['light','dark'].forEach(k=>$(k).setAttribute('aria-pressed',String(k===t)));save('theme',theme)}
++$('light').onclick=()=>setTheme('light');$('dark').onclick=()=>setTheme('dark');setTheme(theme);$('language').value=lang;$('language').onchange=e=>{lang=e.target.value;save('language',lang);if(currencies.length)render()};$('pause').onclick=()=>{paused=!paused;$('tickerTrack').classList.toggle('paused',paused);$('pause').textContent=paused?'▶':'Ⅱ';$('pause').setAttribute('aria-label',paused?tr('Resume ticker','Запустить табло'):tr('Pause ticker','Остановить табло'))};
++(async()=>{try{const res=await fetch('/api/demo');if(!res.ok)throw new Error('Demo unavailable');const demo=await res.json();rates=demo.rates;currencies=demo.currencies;presets=demo.presets;base=read('base','RUB');if(!Object.hasOwn(rates,base))base='RUB';positions=read('positions',demo.positions);try{data=await api(request())}catch{positions=demo.positions;data=await api(request());save('positions',positions)}render()}catch(e){main.innerHTML=`<div class="panel error">${esc(e.message)}<p>${tr('Start the local Python server and reload.','Запусти локальный Python-сервер и обнови страницу.')}</p></div>`}})();
+diff --git a/portfolio_xray/ui/static/brands/anthropic.svg b/portfolio_xray/ui/static/brands/anthropic.svg
+new file mode 100644
+index 0000000000000000000000000000000000000000..02c21de3f12d508e995702451259cfbb4b9a4945
+--- /dev/null
++++ b/portfolio_xray/ui/static/brands/anthropic.svg
+@@ -0,0 +1 @@
++<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><title>Anthropic</title><path d="M17.3041 3.541h-3.6718l6.696 16.918H24Zm-10.6082 0L0 20.459h3.7442l1.3693-3.5527h7.0052l1.3693 3.5528h3.7442L10.5363 3.5409Zm-.3712 10.2232 2.2914-5.9456 2.2914 5.9456Z"/></svg>
+diff --git a/portfolio_xray/ui/static/brands/apple.svg b/portfolio_xray/ui/static/brands/apple.svg
+new file mode 100644
+index 0000000000000000000000000000000000000000..4f5cadc3a11cb6fc0c9eec511883a7e78bf4ecae
+--- /dev/null
++++ b/portfolio_xray/ui/static/brands/apple.svg
+@@ -0,0 +1 @@
++<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><title>Apple</title><path fill="#171717" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>
+diff --git a/portfolio_xray/ui/static/brands/nvidia.svg b/portfolio_xray/ui/static/brands/nvidia.svg
+new file mode 100644
+index 0000000000000000000000000000000000000000..3d5c1bab79500da9bc04156dfc4f28fb8a373c56
+--- /dev/null
++++ b/portfolio_xray/ui/static/brands/nvidia.svg
+@@ -0,0 +1 @@
++<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><title>NVIDIA</title><path fill="#76b900" d="M8.948 8.798v-1.43a6.7 6.7 0 0 1 .424-.018c3.922-.124 6.493 3.374 6.493 3.374s-2.774 3.851-5.75 3.851c-.398 0-.787-.062-1.158-.185v-4.346c1.528.185 1.837.857 2.747 2.385l2.04-1.714s-1.492-1.952-4-1.952a6.016 6.016 0 0 0-.796.035m0-4.735v2.138l.424-.027c5.45-.185 9.01 4.47 9.01 4.47s-4.08 4.964-8.33 4.964c-.37 0-.733-.035-1.095-.097v1.325c.3.035.61.062.91.062 3.957 0 6.82-2.023 9.593-4.408.459.371 2.34 1.263 2.73 1.652-2.633 2.208-8.772 3.984-12.253 3.984-.335 0-.653-.018-.971-.053v1.864H24V4.063zm0 10.326v1.131c-3.657-.654-4.673-4.46-4.673-4.46s1.758-1.944 4.673-2.262v1.237H8.94c-1.528-.186-2.73 1.245-2.73 1.245s.68 2.412 2.739 3.11M2.456 10.9s2.164-3.197 6.5-3.533V6.201C4.153 6.59 0 10.653 0 10.653s2.35 6.802 8.948 7.42v-1.237c-4.84-.6-6.492-5.936-6.492-5.936z"/></svg>
+diff --git a/portfolio_xray/ui/static/brands/spacex.svg b/portfolio_xray/ui/static/brands/spacex.svg
+new file mode 100644
+index 0000000000000000000000000000000000000000..6a27ff32a05de523b17ac588436bfd70e404aaf4
+--- /dev/null
++++ b/portfolio_xray/ui/static/brands/spacex.svg
+@@ -0,0 +1 @@
++<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><title>SpaceX</title><path d="M24 7.417C8.882 8.287 1.89 14.75.321 16.28L0 16.583h2.797C10.356 9.005 21.222 7.663 24 7.417zm-17.046 6.35c-.472.321-.945.68-1.398 1.02l2.457 1.796h2.778zM2.948 10.8H.189l3.25 2.381c.473-.321 1.02-.661 1.512-.945Z"/></svg>
+diff --git a/portfolio_xray/ui/static/crest.svg b/portfolio_xray/ui/static/crest.svg
+new file mode 100644
+index 0000000000000000000000000000000000000000..7b75b4cad9205cbab82277aa8342fa166ab00724
+--- /dev/null
++++ b/portfolio_xray/ui/static/crest.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" width="100" height="112" viewBox="0 0 100 112"><g fill="none" stroke="#d9bc8e"><path d="M50 8 83 20 80 61Q76 85 50 103 24 85 20 61L17 20Z" stroke-width="2"/><path d="M50 14 77 24 74 60Q71 81 50 95 29 81 26 60L23 24Z"/></g><g fill="#d9bc8e"><path d="M50 24 58 29 66 26 66 35 74 42 68 49 72 59 64 63 65 73 56 71 50 86 44 71 35 73 36 63 28 59 32 49 26 42 34 35 34 26 42 29Z"/><path d="m39 8-3-6 9 4 5-6 5 6 9-4-3 6Z"/><path d="M14 45Q2 55 10 70L19 74 13 64 17 59ZM86 45Q98 55 90 70L81 74 87 64 83 59Z"/></g><path d="M34 34 42 32 50 37 58 32 66 34 63 45 67 52 60 60 57 70 50 75 43 70 40 60 33 52 37 45Z" fill="#27170f"/><g fill="#d9bc8e"><path d="m37 42 11 4-2 5-7-3Zm26 0-11 4 2 5 7-3Z"/><path d="m50 49-5 10 5 4 5-4Z"/><path d="M40 60 46 64 50 62 54 64 60 60 57 67 50 70 43 67Z"/></g></svg>
+diff --git a/portfolio_xray/ui/static/flags/ae.svg b/portfolio_xray/ui/static/flags/ae.svg
+new file mode 100644
+index 0000000000000000000000000000000000000000..8464b2f72e656b6dfd894f4540b672952eaa88b5
+--- /dev/null
++++ b/portfolio_xray/ui/static/flags/ae.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 40"><rect x="0" y="0" width="60" height="40" fill="white"/><rect x="0" y="0" width="60" height="13.333333333333334" fill="#00732f"/><rect x="0" y="26.666666666666668" width="60" height="13.333333333333334" fill="#000"/><rect x="0" y="0" width="15" height="40" fill="#f00"/></svg>
+\ No newline at end of file
+diff --git a/portfolio_xray/ui/static/flags/ch.svg b/portfolio_xray/ui/static/flags/ch.svg
+new file mode 100644
+index 0000000000000000000000000000000000000000..e61fe2eaec6db734b0008f65d37acbcf02b7545a
+--- /dev/null
++++ b/portfolio_xray/ui/static/flags/ch.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect x="0" y="0" width="40" height="40" fill="#e3182d"/><rect x="16" y="8" width="8" height="24" fill="white"/><rect x="8" y="16" width="24" height="8" fill="white"/></svg>
+\ No newline at end of file
+diff --git a/portfolio_xray/ui/static/flags/cn.svg b/portfolio_xray/ui/static/flags/cn.svg
+new file mode 100644
+index 0000000000000000000000000000000000000000..7777d10d8661f2fd1916c6942445c00e85c60b33
+--- /dev/null
++++ b/portfolio_xray/ui/static/flags/cn.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 40"><rect x="0" y="0" width="60" height="40" fill="#de2910"/><polygon points="10.000,4.000 11.347,8.146 15.706,8.146 12.180,10.708 13.527,14.854 10.000,12.292 6.473,14.854 7.820,10.708 4.294,8.146 8.653,8.146" fill="#ffde00"/><polygon points="20.000,2.000 20.449,3.382 21.902,3.382 20.727,4.236 21.176,5.618 20.000,4.764 18.824,5.618 19.273,4.236 18.098,3.382 19.551,3.382" fill="#ffde00"/><polygon points="24.000,6.000 24.449,7.382 25.902,7.382 24.727,8.236 25.176,9.618 24.000,8.764 22.824,9.618 23.273,8.236 22.098,7.382 23.551,7.382" fill="#ffde00"/><polygon points="24.000,12.000 24.449,13.382 25.902,13.382 24.727,14.236 25.176,15.618 24.000,14.764 22.824,15.618 23.273,14.236 22.098,13.382 23.551,13.382" fill="#ffde00"/><polygon points="20.000,16.000 20.449,17.382 21.902,17.382 20.727,18.236 21.176,19.618 20.000,18.764 18.824,19.618 19.273,18.236 18.098,17.382 19.551,17.382" fill="#ffde00"/></svg>
+\ No newline at end of file
+diff --git a/portfolio_xray/ui/static/flags/eu.svg b/portfolio_xray/ui/static/flags/eu.svg
+new file mode 100644
+index 0000000000000000000000000000000000000000..7dfa39f536116065a1b4afe9f8261031fa4f489a
+--- /dev/null
++++ b/portfolio_xray/ui/static/flags/eu.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 40"><rect x="0" y="0" width="60" height="40" fill="#003399"/><polygon points="43.000,17.850 43.483,19.336 45.045,19.336 43.781,20.254 44.264,21.739 43.000,20.821 41.736,21.739 42.219,20.254 40.955,19.336 42.517,19.336" fill="#ffcc00"/><polygon points="41.258,24.350 41.741,25.836 43.303,25.836 42.039,26.754 42.522,28.239 41.258,27.321 39.995,28.239 40.477,26.754 39.214,25.836 40.776,25.836" fill="#ffcc00"/><polygon points="36.500,29.108 36.983,30.594 38.545,30.594 37.281,31.512 37.764,32.998 36.500,32.080 35.236,32.998 35.719,31.512 34.455,30.594 36.017,30.594" fill="#ffcc00"/><polygon points="30.000,30.850 30.483,32.336 32.045,32.336 30.781,33.254 31.264,34.739 30.000,33.821 28.736,34.739 29.219,33.254 27.955,32.336 29.517,32.336" fill="#ffcc00"/><polygon points="23.500,29.108 23.983,30.594 25.545,30.594 24.281,31.512 24.764,32.998 23.500,32.080 22.236,32.998 22.719,31.512 21.455,30.594 23.017,30.594" fill="#ffcc00"/><polygon points="18.742,24.350 19.224,25.836 20.786,25.836 19.523,26.754 20.005,28.239 18.742,27.321 17.478,28.239 17.961,26.754 16.697,25.836 18.259,25.836" fill="#ffcc00"/><polygon points="17.000,17.850 17.483,19.336 19.045,19.336 17.781,20.254 18.264,21.739 17.000,20.821 15.736,21.739 16.219,20.254 14.955,19.336 16.517,19.336" fill="#ffcc00"/><polygon points="18.742,11.350 19.224,12.836 20.786,12.836 19.523,13.754 20.005,15.239 18.742,14.321 17.478,15.239 17.961,13.754 16.697,12.836 18.259,12.836" fill="#ffcc00"/><polygon points="23.500,6.592 23.983,8.077 25.545,8.077 24.281,8.995 24.764,10.481 23.500,9.563 22.236,10.481 22.719,8.995 21.455,8.077 23.017,8.077" fill="#ffcc00"/><polygon points="30.000,4.850 30.483,6.336 32.045,6.336 30.781,7.254 31.264,8.739 30.000,7.821 28.736,8.739 29.219,7.254 27.955,6.336 29.517,6.336" fill="#ffcc00"/><polygon points="36.500,6.592 36.983,8.077 38.545,8.077 37.281,8.995 37.764,10.481 36.500,9.563 35.236,10.481 35.719,8.995 34.455,8.077 36.017,8.077" fill="#ffcc00"/><polygon points="41.258,11.350 41.741,12.836 43.303,12.836 42.039,13.754 42.522,15.239 41.258,14.321 39.995,15.239 40.477,13.754 39.214,12.836 40.776,12.836" fill="#ffcc00"/></svg>
+\ No newline at end of file
+diff --git a/portfolio_xray/ui/static/flags/gb.svg b/portfolio_xray/ui/static/flags/gb.svg
+new file mode 100644
+index 0000000000000000000000000000000000000000..825c0b779db7ef201d90416a563c6ccd6697600c
+--- /dev/null
++++ b/portfolio_xray/ui/static/flags/gb.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 40"><rect x="0" y="0" width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="white" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#c8102e" stroke-width="3.2"/><path d="M30 0V40M0 20H60" stroke="white" stroke-width="12"/><path d="M30 0V40M0 20H60" stroke="#c8102e" stroke-width="7"/></svg>
+\ No newline at end of file
+diff --git a/portfolio_xray/ui/static/flags/hk.svg b/portfolio_xray/ui/static/flags/hk.svg
+new file mode 100644
+index 0000000000000000000000000000000000000000..2d23bfbb5801bd7651e2f108413d23a0d1933cfb
+--- /dev/null
++++ b/portfolio_xray/ui/static/flags/hk.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 40"><rect x="0" y="0" width="60" height="40" fill="#de2910"/><g transform="rotate(0 30 20)"><path d="M30 20C18 17 20 6 30 7C25 11 29 14 30 20Z" fill="white"/><polygon points="25.800,10.750 26.081,11.614 26.989,11.614 26.254,12.148 26.535,13.011 25.800,12.477 25.065,13.011 25.346,12.148 24.611,11.614 25.519,11.614" fill="#de2910"/></g><g transform="rotate(72 30 20)"><path d="M30 20C18 17 20 6 30 7C25 11 29 14 30 20Z" fill="white"/><polygon points="25.800,10.750 26.081,11.614 26.989,11.614 26.254,12.148 26.535,13.011 25.800,12.477 25.065,13.011 25.346,12.148 24.611,11.614 25.519,11.614" fill="#de2910"/></g><g transform="rotate(144 30 20)"><path d="M30 20C18 17 20 6 30 7C25 11 29 14 30 20Z" fill="white"/><polygon points="25.800,10.750 26.081,11.614 26.989,11.614 26.254,12.148 26.535,13.011 25.800,12.477 25.065,13.011 25.346,12.148 24.611,11.614 25.519,11.614" fill="#de2910"/></g><g transform="rotate(216 30 20)"><path d="M30 20C18 17 20 6 30 7C25 11 29 14 30 20Z" fill="white"/><polygon points="25.800,10.750 26.081,11.614 26.989,11.614 26.254,12.148 26.535,13.011 25.800,12.477 25.065,13.011 25.346,12.148 24.611,11.614 25.519,11.614" fill="#de2910"/></g><g transform="rotate(288 30 20)"><path d="M30 20C18 17 20 6 30 7C25 11 29 14 30 20Z" fill="white"/><polygon points="25.800,10.750 26.081,11.614 26.989,11.614 26.254,12.148 26.535,13.011 25.800,12.477 25.065,13.011 25.346,12.148 24.611,11.614 25.519,11.614" fill="#de2910"/></g></svg>
+\ No newline at end of file
+diff --git a/portfolio_xray/ui/static/flags/jp.svg b/portfolio_xray/ui/static/flags/jp.svg
+new file mode 100644
+index 0000000000000000000000000000000000000000..898b6eb322bec77e91c15345159e520a945d854a
+--- /dev/null
++++ b/portfolio_xray/ui/static/flags/jp.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 40"><rect x="0" y="0" width="60" height="40" fill="white"/><circle cx="30" cy="20" r="12" fill="#bc002d"/></svg>
+\ No newline at end of file
+diff --git a/portfolio_xray/ui/static/flags/ru.svg b/portfolio_xray/ui/static/flags/ru.svg
+new file mode 100644
+index 0000000000000000000000000000000000000000..ccd8ce31f18a130eea33c34db61a9951d351e95f
+--- /dev/null
++++ b/portfolio_xray/ui/static/flags/ru.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 40"><rect x="0" y="0" width="60" height="40" fill="#fff"/><rect x="0" y="13.333333333333334" width="60" height="13.333333333333334" fill="#0039a6"/><rect x="0" y="26.666666666666668" width="60" height="13.333333333333334" fill="#d52b1e"/></svg>
+\ No newline at end of file
+diff --git a/portfolio_xray/ui/static/flags/us.svg b/portfolio_xray/ui/static/flags/us.svg
+new file mode 100644
+index 0000000000000000000000000000000000000000..e5341fd9cddf004f7eb3c94340eff0dcb4e577b0
+--- /dev/null
++++ b/portfolio_xray/ui/static/flags/us.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 76 40"><rect x="0" y="0" width="76" height="40" fill="#fff"/><rect x="0" y="0.0" width="76" height="3.076923076923077" fill="#b31942"/><rect x="0" y="6.153846153846154" width="76" height="3.076923076923077" fill="#b31942"/><rect x="0" y="12.307692307692308" width="76" height="3.076923076923077" fill="#b31942"/><rect x="0" y="18.46153846153846" width="76" height="3.076923076923077" fill="#b31942"/><rect x="0" y="24.615384615384617" width="76" height="3.076923076923077" fill="#b31942"/><rect x="0" y="30.76923076923077" width="76" height="3.076923076923077" fill="#b31942"/><rect x="0" y="36.92307692307692" width="76" height="3.076923076923077" fill="#b31942"/><rect x="0" y="0" width="30.4" height="21.53846153846154" fill="#0a3161"/><polygon fill="white" points="2.533,0.247 2.747,0.903 3.437,0.903 2.878,1.309 3.092,1.965 2.533,1.559 1.975,1.965 2.188,1.309 1.630,0.903 2.320,0.903"/><polygon fill="white" points="7.600,0.247 7.813,0.903 8.504,0.903 7.945,1.309 8.158,1.965 7.600,1.559 7.042,1.965 7.255,1.309 6.696,0.903 7.387,0.903"/><polygon fill="white" points="12.667,0.247 12.880,0.903 13.570,0.903 13.012,1.309 13.225,1.965 12.667,1.559 12.108,1.965 12.322,1.309 11.763,0.903 12.453,0.903"/><polygon fill="white" points="17.733,0.247 17.947,0.903 18.637,0.903 18.078,1.309 18.292,1.965 17.733,1.559 17.175,1.965 17.388,1.309 16.830,0.903 17.520,0.903"/><polygon fill="white" points="22.800,0.247 23.013,0.903 23.704,0.903 23.145,1.309 23.358,1.965 22.800,1.559 22.242,1.965 22.455,1.309 21.896,0.903 22.587,0.903"/><polygon fill="white" points="27.867,0.247 28.080,0.903 28.770,0.903 28.212,1.309 28.425,1.965 27.867,1.559 27.308,1.965 27.522,1.309 26.963,0.903 27.653,0.903"/><polygon fill="white" points="5.067,2.640 5.280,3.296 5.970,3.296 5.412,3.702 5.625,4.358 5.067,3.953 4.508,4.358 4.722,3.702 4.163,3.296 4.853,3.296"/><polygon fill="white" points="10.133,2.640 10.347,3.296 11.037,3.296 10.478,3.702 10.692,4.358 10.133,3.953 9.575,4.358 9.788,3.702 9.230,3.296 9.920,3.296"/><polygon fill="white" points="15.200,2.640 15.413,3.296 16.104,3.296 15.545,3.702 15.758,4.358 15.200,3.953 14.642,4.358 14.855,3.702 14.296,3.296 14.987,3.296"/><polygon fill="white" points="20.267,2.640 20.480,3.296 21.170,3.296 20.612,3.702 20.825,4.358 20.267,3.953 19.708,4.358 19.922,3.702 19.363,3.296 20.053,3.296"/><polygon fill="white" points="25.333,2.640 25.547,3.296 26.237,3.296 25.678,3.702 25.892,4.358 25.333,3.953 24.775,4.358 24.988,3.702 24.430,3.296 25.120,3.296"/><polygon fill="white" points="2.533,5.033 2.747,5.689 3.437,5.689 2.878,6.095 3.092,6.751 2.533,6.346 1.975,6.751 2.188,6.095 1.630,5.689 2.320,5.689"/><polygon fill="white" points="7.600,5.033 7.813,5.689 8.504,5.689 7.945,6.095 8.158,6.751 7.600,6.346 7.042,6.751 7.255,6.095 6.696,5.689 7.387,5.689"/><polygon fill="white" points="12.667,5.033 12.880,5.689 13.570,5.689 13.012,6.095 13.225,6.751 12.667,6.346 12.108,6.751 12.322,6.095 11.763,5.689 12.453,5.689"/><polygon fill="white" points="17.733,5.033 17.947,5.689 18.637,5.689 18.078,6.095 18.292,6.751 17.733,6.346 17.175,6.751 17.388,6.095 16.830,5.689 17.520,5.689"/><polygon fill="white" points="22.800,5.033 23.013,5.689 23.704,5.689 23.145,6.095 23.358,6.751 22.800,6.346 22.242,6.751 22.455,6.095 21.896,5.689 22.587,5.689"/><polygon fill="white" points="27.867,5.033 28.080,5.689 28.770,5.689 28.212,6.095 28.425,6.751 27.867,6.346 27.308,6.751 27.522,6.095 26.963,5.689 27.653,5.689"/><polygon fill="white" points="5.067,7.426 5.280,8.082 5.970,8.083 5.412,8.488 5.625,9.145 5.067,8.739 4.508,9.145 4.722,8.488 4.163,8.083 4.853,8.082"/><polygon fill="white" points="10.133,7.426 10.347,8.082 11.037,8.083 10.478,8.488 10.692,9.145 10.133,8.739 9.575,9.145 9.788,8.488 9.230,8.083 9.920,8.082"/><polygon fill="white" points="15.200,7.426 15.413,8.082 16.104,8.083 15.545,8.488 15.758,9.145 15.200,8.739 14.642,9.145 14.855,8.488 14.296,8.083 14.987,8.082"/><polygon fill="white" points="20.267,7.426 20.480,8.082 21.170,8.083 20.612,8.488 20.825,9.145 20.267,8.739 19.708,9.145 19.922,8.488 19.363,8.083 20.053,8.082"/><polygon fill="white" points="25.333,7.426 25.547,8.082 26.237,8.083 25.678,8.488 25.892,9.145 25.333,8.739 24.775,9.145 24.988,8.488 24.430,8.083 25.120,8.082"/><polygon fill="white" points="2.533,9.819 2.747,10.476 3.437,10.476 2.878,10.881 3.092,11.538 2.533,11.132 1.975,11.538 2.188,10.881 1.630,10.476 2.320,10.476"/><polygon fill="white" points="7.600,9.819 7.813,10.476 8.504,10.476 7.945,10.881 8.158,11.538 7.600,11.132 7.042,11.538 7.255,10.881 6.696,10.476 7.387,10.476"/><polygon fill="white" points="12.667,9.819 12.880,10.476 13.570,10.476 13.012,10.881 13.225,11.538 12.667,11.132 12.108,11.538 12.322,10.881 11.763,10.476 12.453,10.476"/><polygon fill="white" points="17.733,9.819 17.947,10.476 18.637,10.476 18.078,10.881 18.292,11.538 17.733,11.132 17.175,11.538 17.388,10.881 16.830,10.476 17.520,10.476"/><polygon fill="white" points="22.800,9.819 23.013,10.476 23.704,10.476 23.145,10.881 23.358,11.538 22.800,11.132 22.242,11.538 22.455,10.881 21.896,10.476 22.587,10.476"/><polygon fill="white" points="27.867,9.819 28.080,10.476 28.770,10.476 28.212,10.881 28.425,11.538 27.867,11.132 27.308,11.538 27.522,10.881 26.963,10.476 27.653,10.476"/><polygon fill="white" points="5.067,12.212 5.280,12.869 5.970,12.869 5.412,13.275 5.625,13.931 5.067,13.525 4.508,13.931 4.722,13.275 4.163,12.869 4.853,12.869"/><polygon fill="white" points="10.133,12.212 10.347,12.869 11.037,12.869 10.478,13.275 10.692,13.931 10.133,13.525 9.575,13.931 9.788,13.275 9.230,12.869 9.920,12.869"/><polygon fill="white" points="15.200,12.212 15.413,12.869 16.104,12.869 15.545,13.275 15.758,13.931 15.200,13.525 14.642,13.931 14.855,13.275 14.296,12.869 14.987,12.869"/><polygon fill="white" points="20.267,12.212 20.480,12.869 21.170,12.869 20.612,13.275 20.825,13.931 20.267,13.525 19.708,13.931 19.922,13.275 19.363,12.869 20.053,12.869"/><polygon fill="white" points="25.333,12.212 25.547,12.869 26.237,12.869 25.678,13.275 25.892,13.931 25.333,13.525 24.775,13.931 24.988,13.275 24.430,12.869 25.120,12.869"/><polygon fill="white" points="2.533,14.606 2.747,15.262 3.437,15.262 2.878,15.668 3.092,16.324 2.533,15.918 1.975,16.324 2.188,15.668 1.630,15.262 2.320,15.262"/><polygon fill="white" points="7.600,14.606 7.813,15.262 8.504,15.262 7.945,15.668 8.158,16.324 7.600,15.918 7.042,16.324 7.255,15.668 6.696,15.262 7.387,15.262"/><polygon fill="white" points="12.667,14.606 12.880,15.262 13.570,15.262 13.012,15.668 13.225,16.324 12.667,15.918 12.108,16.324 12.322,15.668 11.763,15.262 12.453,15.262"/><polygon fill="white" points="17.733,14.606 17.947,15.262 18.637,15.262 18.078,15.668 18.292,16.324 17.733,15.918 17.175,16.324 17.388,15.668 16.830,15.262 17.520,15.262"/><polygon fill="white" points="22.800,14.606 23.013,15.262 23.704,15.262 23.145,15.668 23.358,16.324 22.800,15.918 22.242,16.324 22.455,15.668 21.896,15.262 22.587,15.262"/><polygon fill="white" points="27.867,14.606 28.080,15.262 28.770,15.262 28.212,15.668 28.425,16.324 27.867,15.918 27.308,16.324 27.522,15.668 26.963,15.262 27.653,15.262"/><polygon fill="white" points="5.067,16.999 5.280,17.655 5.970,17.655 5.412,18.061 5.625,18.717 5.067,18.312 4.508,18.717 4.722,18.061 4.163,17.655 4.853,17.655"/><polygon fill="white" points="10.133,16.999 10.347,17.655 11.037,17.655 10.478,18.061 10.692,18.717 10.133,18.312 9.575,18.717 9.788,18.061 9.230,17.655 9.920,17.655"/><polygon fill="white" points="15.200,16.999 15.413,17.655 16.104,17.655 15.545,18.061 15.758,18.717 15.200,18.312 14.642,18.717 14.855,18.061 14.296,17.655 14.987,17.655"/><polygon fill="white" points="20.267,16.999 20.480,17.655 21.170,17.655 20.612,18.061 20.825,18.717 20.267,18.312 19.708,18.717 19.922,18.061 19.363,17.655 20.053,17.655"/><polygon fill="white" points="25.333,16.999 25.547,17.655 26.237,17.655 25.678,18.061 25.892,18.717 25.333,18.312 24.775,18.717 24.988,18.061 24.430,17.655 25.120,17.655"/><polygon fill="white" points="2.533,19.392 2.747,20.048 3.437,20.048 2.878,20.454 3.092,21.110 2.533,20.705 1.975,21.110 2.188,20.454 1.630,20.048 2.320,20.048"/><polygon fill="white" points="7.600,19.392 7.813,20.048 8.504,20.048 7.945,20.454 8.158,21.110 7.600,20.705 7.042,21.110 7.255,20.454 6.696,20.048 7.387,20.048"/><polygon fill="white" points="12.667,19.392 12.880,20.048 13.570,20.048 13.012,20.454 13.225,21.110 12.667,20.705 12.108,21.110 12.322,20.454 11.763,20.048 12.453,20.048"/><polygon fill="white" points="17.733,19.392 17.947,20.048 18.637,20.048 18.078,20.454 18.292,21.110 17.733,20.705 17.175,21.110 17.388,20.454 16.830,20.048 17.520,20.048"/><polygon fill="white" points="22.800,19.392 23.013,20.048 23.704,20.048 23.145,20.454 23.358,21.110 22.800,20.705 22.242,21.110 22.455,20.454 21.896,20.048 22.587,20.048"/><polygon fill="white" points="27.867,19.392 28.080,20.048 28.770,20.048 28.212,20.454 28.425,21.110 27.867,20.705 27.308,21.110 27.522,20.454 26.963,20.048 27.653,20.048"/></svg>
+\ No newline at end of file
+diff --git a/portfolio_xray/ui/static/index.html b/portfolio_xray/ui/static/index.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..1bded7c42d397f88b09514a6f9afc3aa96ce651c
+--- /dev/null
++++ b/portfolio_xray/ui/static/index.html
+@@ -0,0 +1 @@
++<!doctype html><html lang="ru" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Portfolio X-Ray</title><link rel="icon" href="crest.svg"><link rel="stylesheet" href="styles.css"><script src="app.js" defer></script></head><body><header><div class="brand"><img src="crest.svg" alt="" width="40" height="45"><div><div class="brand-name">Portfolio X-Ray</div><div class="brand-tag" id="brandTag">Аналитика инвестиционных рисков</div></div></div><div class="tools"><label class="language"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><select id="language" aria-label="Language"><option value="ru">Русский</option><option value="en">English</option></select></label><div class="theme" aria-label="Theme"><span class="thumb"></span><button id="light" aria-label="Light theme" aria-pressed="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/></svg></button><button id="dark" aria-label="Dark theme" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M20.9 13.3A9 9 0 0 1 10.7 3.1a9 9 0 1 0 10.2 10.2Z"/></svg></button></div></div></header><div class="ticker"><span id="tickerStatus">ДЕМО</span><div class="ticker-window"><div id="tickerTrack" class="ticker-track"></div></div><button id="pause" aria-label="Pause ticker">Ⅱ</button></div><nav id="nav" aria-label="Navigation"></nav><main id="main" aria-live="polite"><p>Загрузка портфеля…</p></main><footer><span>Portfolio X-Ray</span><span id="foot">Демонстрационные данные · Локальная версия</span></footer><dialog id="editor"></dialog><div id="toast" role="status" hidden></div></body></html>
+diff --git a/portfolio_xray/ui/static/styles.css b/portfolio_xray/ui/static/styles.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..a819d7b0e6ff1210bb05e6b4a6a07aa7f7336ac5
+--- /dev/null
++++ b/portfolio_xray/ui/static/styles.css
+@@ -0,0 +1,20 @@
++@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Libre+Baskerville:wght@700&display=swap');
++:root{--bg:#efede8;--paper:#fffefa;--ink:#292521;--muted:#746e65;--line:#ddd8cf;--soft:#ece6de;--accent:#835337;--wood:#27170f;--track:#e9e5dd;--green:#087a45;--red:#bd3040;--gold:#d9bc8e;color-scheme:light;font-family:'IBM Plex Sans',Arial,sans-serif;font-size:14px;font-variant-numeric:tabular-nums}
++:root[data-theme=dark]{--bg:#181715;--paper:#252320;--ink:#f3eee6;--muted:#beb5a9;--line:#433d35;--soft:#3b3028;--accent:#d4a27e;--wood:#20120d;--track:#403b33;--green:#62db95;--red:#ff8690;color-scheme:dark}
++*{box-sizing:border-box;transition:background-color .25s,color .25s,border-color .25s}body{margin:0;background:var(--bg);color:var(--ink);min-height:100vh;display:flex;flex-direction:column}header{padding:10px 24px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:var(--wood);color:#fff4df;border-bottom:1px solid #72533a}.brand,.tools{display:flex;gap:12px;align-items:center}.brand-name{font:700 23px 'Libre Baskerville',Georgia,serif;letter-spacing:-.7px}.brand-tag{font-size:11px;color:#c9b69d;margin-top:3px}.language{display:flex;gap:6px;align-items:center;color:var(--gold)}button,input,select{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:5px;padding:8px 10px;min-width:0}button{cursor:pointer}button:hover{border-color:var(--accent)}button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}header select{color:#f5eadb;background:#ffffff0c;border-color:#ffffff30;color-scheme:dark;width:auto}.theme{display:flex;align-items:center;position:relative;isolation:isolate;border:1px solid #ffffff30;border-radius:30px;padding:3px}.theme button{border:0;background:transparent;color:#bdae9a;border-radius:50%;width:30px;height:30px;display:grid;place-items:center;padding:0;z-index:1}.theme button[aria-pressed=true]{color:#fff7e6}.theme svg{width:19px;height:19px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round}.thumb{position:absolute;top:3px;left:3px;width:30px;height:30px;border-radius:50%;background:#ffffff20;transition:transform .25s}:root[data-theme=dark] .thumb{transform:translateX(30px)}.ticker{display:flex;align-items:center;background:#090b09;height:38px;overflow:hidden;border-bottom:1px solid #34372e}.ticker #tickerStatus{color:#c1c9bb;font:11px 'IBM Plex Mono',monospace;letter-spacing:.5px;padding:0 12px;white-space:nowrap;border-right:1px solid #394239}.ticker-window{flex:1;min-width:0;overflow:hidden;padding:9px 0;background-image:radial-gradient(#253024 .65px,transparent .65px);background-size:3px 3px}.ticker-track{display:flex;width:max-content;animation:tickerScroll var(--speed,50s) linear infinite}.ticker-group{display:flex;align-items:center;flex-shrink:0}.quote{display:flex;align-items:center;gap:6px;padding:0 5px;flex-shrink:0}.quote svg{display:block;filter:drop-shadow(0 0 .65px currentColor)}#pause{border:0;border-left:1px solid #394239;background:#090b09;color:#acbaac;border-radius:0;height:36px;padding:0 12px}.ticker-window:hover .ticker-track,.ticker-track.paused{animation-play-state:paused}@keyframes tickerScroll{to{transform:translateX(-50%)}}nav{display:flex;gap:4px;background:var(--paper);padding:0 20px;border-bottom:1px solid var(--line);overflow:auto}nav button{display:flex;align-items:center;gap:7px;border:0;border-radius:0;background:transparent;color:var(--muted);padding:12px 15px;border-bottom:2px solid transparent;font-weight:500;white-space:nowrap}nav button.active{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}nav svg,.search svg{width:17px;height:17px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}main{width:100%;max-width:1440px;margin:0 auto;padding:19px 24px 24px;flex:1}h1{font-size:23px;font-weight:600;letter-spacing:-.5px;margin:0}h2{font-size:15px;font-weight:600;margin:0}.sub{font-size:12px;color:var(--muted);line-height:1.5}.mono{font-family:'IBM Plex Mono',monospace}.flex,.heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.heading{margin-bottom:14px}.panel{padding:16px;background:var(--paper);border:1px solid var(--line);border-radius:6px;min-width:0}.section{margin-top:12px}.summarygrid{display:grid;grid-template-columns:1.6fr 1fr .75fr;gap:12px}.number{font-size:clamp(19px,2.1vw,30px);font-weight:600;letter-spacing:-.65px;margin:8px 0 4px;overflow-wrap:anywhere}.valuepanel{border-left:3px solid var(--accent)}.currency{max-width:85px;padding:5px 7px;font-size:12px}.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:12px}.donutwrap{display:flex;align-items:center;gap:24px;flex-wrap:wrap;padding:24px 0 10px}.donut{width:145px;height:145px;border-radius:50%;display:grid;place-items:center;flex-shrink:0}.hole{width:100px;height:100px;border-radius:50%;background:var(--paper);display:flex;flex-direction:column;justify-content:center;align-items:center}.legend{flex:1;display:grid;gap:14px;min-width:120px}.legendrow{display:flex;gap:8px;align-items:center;font-size:13px}.legendrow b{margin-left:auto}.swatch{width:10px;height:10px;border-radius:2px;flex-shrink:0}.barrow{display:grid;grid-template-columns:minmax(110px,1fr) minmax(35px,2fr) 53px;align-items:center;gap:9px;margin-top:10px;font-size:12px}.barasset{display:flex;align-items:center;gap:8px;min-width:0}.barasset b{font:500 12px 'IBM Plex Mono',monospace;overflow:hidden;text-overflow:ellipsis}.bar{height:8px;background:var(--track);border-radius:2px;overflow:hidden}.bar i{display:block;height:100%;border-radius:2px;transition:width .25s}.logo{width:32px;height:32px;border:1px solid #e0ded8;background:#fff;border-radius:5px;display:grid;place-items:center;position:relative;overflow:hidden;color:#382419;flex-shrink:0}.logo img{position:absolute;width:100%;height:100%;object-fit:contain;inset:0;padding:3px}.logo.flag img{padding:0}.fallback{font:600 10px 'IBM Plex Mono',monospace}.logo:has(img.loaded:not([hidden])) .fallback{visibility:hidden}.barasset .logo{width:24px;height:24px}.up{color:var(--green)!important}.down{color:var(--red)!important}.neutral{color:var(--muted)!important}.primary{background:#3b261a;border-color:#3b261a;color:#fff5e3;font-weight:600}:root[data-theme=dark] .primary{background:#8b5738;border-color:#8b5738}.link{background:transparent;border:0;color:var(--accent);font-size:12px;padding:3px 0}.mover{display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}.mover:last-child{border-bottom:0}.filters{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}.filters button{font-size:12px;padding:6px 10px}.filters button.active,.preset.active{background:var(--soft);border-color:var(--accent);font-weight:600}.filtergrid,.formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}.filtergrid{grid-template-columns:minmax(0,2fr) minmax(160px,1fr)}label.field{display:grid;gap:5px;font-size:13px}label.field input,label.field select{width:100%}.search{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:5px;padding:0 10px;color:var(--muted);min-width:0}.search input{background:transparent;border:0;flex:1;width:100%;padding:9px 0}.search button{border:0;padding:2px;background:transparent}input::placeholder{color:var(--muted)}.tablewrap{overflow:auto}table{width:100%;min-width:680px;border-collapse:collapse;white-space:nowrap;text-align:right}th,td{padding:9px 10px;border-bottom:1px solid var(--line);font-size:13px}th{background:var(--bg);font-size:12px;color:var(--muted)}th button{font-size:12px;border:0;background:transparent;color:var(--muted);padding:0}th button.active{color:var(--accent);font-weight:700}th:nth-child(-n+2),td:nth-child(-n+2){text-align:left}tr:last-child td{border-bottom:0}tbody tr:hover{background:var(--bg)}.asset{display:flex;align-items:center;gap:8px}.asset-link{text-align:left;border:0;background:transparent;padding:0}.asset-link:hover b{text-decoration:underline;text-underline-offset:3px}.totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;background:var(--bg);padding:12px;margin-top:10px;border-radius:4px}.totals b{display:block;font-size:16px;margin-top:4px;overflow-wrap:anywhere}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0 18px}.preset{text-align:left;display:grid;gap:3px;font-weight:500;font-size:13px}.reading{font:600 18px 'IBM Plex Mono',monospace;color:var(--accent)}input[type=range]{appearance:none;-webkit-appearance:none;height:7px;width:100%;padding:0;border:0;border-radius:3px;background:var(--track);margin:12px 0;cursor:pointer;accent-color:var(--accent)}input[type=range]::-webkit-slider-thumb{appearance:none;width:18px;height:18px;background:var(--accent);border:2px solid var(--paper);border-radius:50%;box-shadow:0 0 0 1px var(--accent)}input[type=range]::-moz-range-thumb{width:15px;height:15px;background:var(--accent);border:2px solid var(--paper);border-radius:50%}details{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}summary{font-size:13px;font-weight:500;cursor:pointer}.riskgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.comparison{display:grid;gap:7px;margin-top:10px}.stressgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:12px;align-items:start}.impact{display:grid;grid-template-columns:110px 1fr 105px;gap:8px;align-items:center;margin-top:10px;font-size:12px}.bipolar{display:flex;background:var(--track);height:8px}.bipolar>div{width:50%;display:flex}.bipolar>div:first-child{justify-content:flex-end;border-right:1px solid var(--muted)}.bipolar i{height:8px}footer{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 24px;border-top:1px solid var(--line);color:var(--muted);font-size:11px}dialog{width:min(600px,calc(100% - 24px));border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);padding:20px;box-shadow:0 20px 70px #0003}dialog::backdrop{background:#0006}#toast{position:fixed;bottom:20px;right:20px;padding:12px 16px;border:1px solid var(--line);background:var(--paper);border-radius:6px;box-shadow:0 4px 16px #0002;max-width:calc(100% - 40px)}.error{color:var(--red);margin-top:10px;font-size:13px}.scroll-bars{max-height:360px;overflow:auto}.right{text-align:right}.filler{flex:1}.mini-gap{margin-top:10px}
++@media(max-width:760px){main{padding:14px}header{padding:9px 14px}.split,.stressgrid{grid-template-columns:1fr}.summarygrid{grid-template-columns:1fr 1fr}.valuepanel{grid-column:span 2}.riskgrid{grid-template-columns:1fr}.brand-name{font-size:19px}.brand-tag{display:none}nav{padding:0 5px}nav button{padding:11px 9px;font-size:12px}.filtergrid{grid-template-columns:1fr}.impact{grid-template-columns:90px 1fr 85px}.panel{padding:12px}}@media(max-width:430px){.formgrid{grid-template-columns:1fr}.brand{gap:6px}.tools{gap:7px}.brand-name{font-size:17px}header{gap:7px}.totals{grid-template-columns:1fr 1fr}.barrow{grid-template-columns:105px 1fr 45px}}
++@media(prefers-reduced-motion:reduce){*{transition:none!important}.ticker-track{animation:none}.ticker-window{overflow:auto}}
++
++.logo img:not(.loaded){visibility:hidden}.logo .fallback{font-size:10px;color:#49392e}.logo.flag .fallback{font-size:19px}
++
++/* Review 2: readable type at normal browser zoom; preserve compact layout. */
++:root{font-size:16px}
++h1{font-size:26px}h2{font-size:18px}.sub{font-size:14px}.number{font-size:clamp(24px,2.2vw,34px)}
++.legendrow,.mover{font-size:15px}.barrow,.impact{font-size:14px}.barasset b{font-size:14px}
++.barrow{grid-template-columns:minmax(125px,1fr) minmax(35px,2fr) 64px}.impact{grid-template-columns:minmax(116px,1fr) minmax(40px,2fr) minmax(110px,1fr)}
++.link,.currency,.filters button,th,th button{font-size:14px}td,label.field,.preset,summary{font-size:15px}.totals b{font-size:18px}.reading{font-size:20px}footer{font-size:13px}.brand-tag{font-size:12px}
++.logo{border-radius:50%;width:36px;height:36px;border:1px solid var(--line)}.barasset .logo{width:28px;height:28px}.logo img{padding:0}.logo.flag{background:transparent}.logo.flag img{object-fit:cover;object-position:center}.logo.flag[data-mark="AED"] img,.logo.flag[data-mark="USD"] img,.logo.flag[data-mark="CNY"] img{object-position:left center}
++.logo.brand-local{background:var(--bg)}.logo.brand-local img{padding:6px}.barasset .logo.brand-local img{padding:4px}
++:root[data-theme=dark] .logo.brand-local[data-mark="AAPL"] img,:root[data-theme=dark] .logo.brand-local[data-mark="ANTHROPIC"] img,:root[data-theme=dark] .logo.brand-local[data-mark="SPACEX"] img{filter:invert(1)}
++.logo:not(.flag):not(.brand-local) img{object-fit:cover}.logo .fallback{font-size:11px}.logo.flag .fallback{font-size:22px}
++@media(max-width:760px){nav button{font-size:14px}.barrow{grid-template-columns:minmax(110px,1fr) minmax(25px,1.3fr) 55px}.impact{grid-template-columns:minmax(100px,1fr) minmax(30px,1fr) minmax(90px,1fr)}.barasset b{font-size:12px}.impact .right{overflow-wrap:anywhere}}
+diff --git a/requirements-dashboard.txt b/requirements-dashboard.txt
+new file mode 100644
+index 0000000000000000000000000000000000000000..ca5c9564965ceda051b452d4510b7fad5d4a48d5
+--- /dev/null
++++ b/requirements-dashboard.txt
+@@ -0,0 +1,3 @@
++fastapi>=0.115,<1
++uvicorn>=0.30,<1
++pydantic>=2.8,<3
+diff --git a/start_dashboard.bat b/start_dashboard.bat
+new file mode 100644
+index 0000000000000000000000000000000000000000..fb7dda8c0ea9bf3b748d825a543052ccc77b7638
+--- /dev/null
++++ b/start_dashboard.bat
+@@ -0,0 +1,13 @@
++@echo off
++cd /d "%~dp0"
++if not exist .venv\Scripts\python.exe py -3 -m venv .venv
++if errorlevel 1 goto fail
++.venv\Scripts\python.exe -m pip install -r requirements-dashboard.txt
++if errorlevel 1 goto fail
++echo Open http://127.0.0.1:8000 in your browser.
++.venv\Scripts\python.exe -m uvicorn portfolio_xray.ui.dashboard:app --host 127.0.0.1 --port 8000
++pause
++exit /b
++:fail
++echo Installation failed. Check Python 3.11+ and internet access.
++pause
+diff --git a/tests/test_dashboard.py b/tests/test_dashboard.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..27d9b2989b7b6a1827dd033885c1e098825c1fc5
+--- /dev/null
++++ b/tests/test_dashboard.py
+@@ -0,0 +1,67 @@
++from fastapi.testclient import TestClient
++from pytest import approx
++from portfolio_xray.ui.dashboard import app
++
++c=TestClient(app)
++
++def position(ticker='AAA',typ='stock',currency='RUB',price=100,quantity=10,duration=0):
++    return dict(ticker=ticker,ru=ticker,en=ticker,type=typ,currency=currency,price=price,quantity=quantity,duration=duration)
++
++def calc(positions,**kwargs):
++    r=c.post('/api/analyze',json=dict(positions=positions,**kwargs))
++    assert r.status_code==200,r.text
++    return r.json()
++
++def test_demo():
++    assert c.get('/').status_code==200
++    d=c.get('/api/demo').json()
++    r=calc(d['positions'])
++    assert len(r['rows'])==17
++    assert r['before']['total']==approx(321715.39)
++    assert r['before']['hhi']==approx(.07501250960524203)
++    assert r['pnl']==0
++
++def test_stock_bond_cash():
++    r=calc([position(),position('B','bond',duration=3.2),position('C','cash',price=1,quantity=1000)],stock=-30,bond=2)
++    assert r['after']['total']==approx(2636)
++    assert r['pnl']==approx(-364)
++
++def test_fx_combines_multiplicatively():
++    r=calc([position(currency='EUR')],stock=10,fx={'EUR':-10})
++    assert r['pct']==approx(-1)
++
++def test_currency_is_reporting_unit_only():
++    p=[position(),position('B',currency='USD')]
++    a=calc(p,stock=-25,fx={'RUB':20});b=calc(p,base='EUR',stock=-25,fx={'RUB':20})
++    assert b['before']['total']==approx(a['before']['total']/100.2)
++    assert b['after']['hhi']==approx(a['after']['hhi'])
++    assert b['pct']==approx(a['pct'])
++
++def test_overrides():
++    r=calc([position(),position('B','bond',duration=3)],stock=-30,bond=3,stock_overrides={'AAA':0},bond_overrides={'B':-2})
++    assert r['after']['total']==approx(2060)
++
++def test_empty():
++    r=calc([])
++    assert r['before']['total']==r['before']['hhi']==r['pnl']==0
++
++def test_invalid_bond_and_duplicates():
++    assert c.post('/api/analyze',json={'positions':[position('B','bond',duration=100)],'bond':10}).status_code==422
++    assert c.post('/api/analyze',json={'positions':[position(),position()]}).status_code==422
++
++def test_invalid_fx_and_price():
++    assert c.post('/api/analyze',json={'positions':[position()], 'fx':{'USD':1}}).status_code==422
++    assert c.post('/api/analyze',json={'positions':[position('C','cash',price=2)]}).status_code==422
++
++
++def test_usd_reference_quotes_and_scenario():
++    d=c.get('/api/demo').json()
++    assert d['rate_reference']=='USD' and d['rates']['USD']==1
++    r=calc(d['positions'],stock=-30,fx={'EUR':10})
++    rows={a['ticker']:a for a in r['rows']}
++    assert rows['EUR']['quote']==approx(100.2/92.5)
++    assert rows['EUR']['sim_change']==approx(10)
++    assert rows['SBER']['sim_change']==approx(-30)
++    assert rows['JPY']['sim_change']==approx(0)
++    assert rows['USD']['quote_change']==approx(0)
++    assert rows['RUB']['quote_change']<0
